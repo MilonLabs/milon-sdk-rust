@@ -1,0 +1,5 @@
+error: invalid IDL `tests/ui/fail/unknown_type.idl.json`: unknown IDL type `MissingType` at instructions.0.args.0.type
+ --> tests/ui/fail/unknown_type.rs:5:6
+  |
+5 | idl!("tests/ui/fail/unknown_type.idl.json");
+  |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

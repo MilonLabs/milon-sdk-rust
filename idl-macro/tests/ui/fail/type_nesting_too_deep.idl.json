@@ -1,0 +1,20 @@
+{
+  "metadata": {
+    "app_id": 1,
+    "name": "type_nesting_too_deep"
+  },
+  "instructions": [
+    {
+      "name": "Lookup",
+      "kind": "view",
+      "discriminator": 0,
+      "handler": "lookup",
+      "args": [
+        {
+          "name": "value",
+          "type": "option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<option<u8>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>"
+        }
+      ]
+    }
+  ]
+}

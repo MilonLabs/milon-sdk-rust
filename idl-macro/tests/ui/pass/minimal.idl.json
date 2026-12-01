@@ -1,0 +1,126 @@
+{
+  "metadata": {
+    "app_id": 1,
+    "name": "demo"
+  },
+  "instructions": [
+    {
+      "name": "InitPool",
+      "kind": "entry",
+      "discriminator": 4660,
+      "handler": "init_pool",
+      "args": [
+        {
+          "name": "pool",
+          "type": "Signer"
+        },
+        {
+          "name": "labels",
+          "type": "map<String,vec<option<Address>>>"
+        }
+      ]
+    },
+    {
+      "name": "LabelOf",
+      "kind": "view",
+      "discriminator": 48879,
+      "handler": "label_of",
+      "args": [
+        {
+          "name": "pool",
+          "type": "Address"
+        }
+      ],
+      "returns": {
+        "type": "tuple<Label,B256>"
+      }
+    }
+  ],
+  "types": [
+    {
+      "name": "Label",
+      "kind": "struct",
+      "typeTag": 4454442085531989710,
+      "fields": [
+        {
+          "name": "text",
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "name": "ByteContainers",
+      "kind": "struct",
+      "typeTag": 102,
+      "fields": [
+        {
+          "name": "fixed",
+          "type": "B256"
+        },
+        {
+          "name": "short_fixed",
+          "type": "B96"
+        },
+        {
+          "name": "resource_fixed",
+          "type": "B144"
+        },
+        {
+          "name": "dynamic",
+          "type": "bytes"
+        },
+        {
+          "name": "chunks",
+          "type": "vec<bytes>"
+        }
+      ]
+    },
+    {
+      "name": "DemoMode",
+      "kind": "enum",
+      "typeTag": 17947950995871299984,
+      "variants": [
+        {
+          "name": "One",
+          "kind": "unit"
+        },
+        {
+          "name": "Two",
+          "kind": "struct",
+          "fields": [
+            {
+              "name": "score",
+              "type": "u32"
+            }
+          ]
+        },
+        {
+          "name": "Three",
+          "kind": "tuple",
+          "fields": [
+            {
+              "name": "0",
+              "type": "u8"
+            },
+            {
+              "name": "1",
+              "type": "option<PublicKey>"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "LabelChanged",
+      "typeTag": 777,
+      "fields": [
+        {
+          "name": "label",
+          "type": "Label"
+        }
+      ]
+    }
+  ]
+}

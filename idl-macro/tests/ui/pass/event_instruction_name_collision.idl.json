@@ -1,0 +1,19 @@
+{
+  "metadata": { "app_id": 240, "name": "collision" },
+  "instructions": [
+    {
+      "name": "Mint",
+      "kind": "entry",
+      "discriminator": 1,
+      "handler": "mint",
+      "args": [{ "name": "token", "type": "Address" }]
+    }
+  ],
+  "events": [
+    {
+      "name": "Mint",
+      "typeTag": 2,
+      "fields": [{ "name": "token", "type": "Address" }]
+    }
+  ]
+}

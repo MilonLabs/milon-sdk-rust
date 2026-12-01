@@ -1,0 +1,273 @@
+pub mod app_err;
+
+pub use app_err::{IdlError, get_app_err, parse_idl_err};
+use idl_macro::idl;
+use milon_idl_core as idl_core;
+use milon_idl_macro as idl_macro;
+use milon_primitives as primitives;
+use primitives::{DecodeError, SimulationReceipt, TxHistory};
+
+idl!("idls/account.idl.json");
+idl!("idls/commission.idl.json");
+idl!("idls/dex.idl.json");
+idl!("idls/funds.idl.json");
+idl!("idls/hongbao.idl.json");
+idl!("idls/identity.idl.json");
+idl!("idls/nft.idl.json");
+idl!("idls/randomness.idl.json");
+idl!("idls/randomness_demo.idl.json");
+idl!("idls/keyless.idl.json");
+idl!("idls/lucky_box.idl.json");
+idl!("idls/sftoken.idl.json");
+idl!("idls/social.idl.json");
+idl!("idls/staking.idl.json");
+idl!("idls/system.idl.json");
+idl!("idls/token.idl.json");
+idl!("idls/demo.idl.json");
+idl!("idls/validator.idl.json");
+
+impl From<account::SignerIdentity> for primitives::SignerIdentity {
+    fn from(identity: account::SignerIdentity) -> Self {
+        match identity {
+            account::SignerIdentity::Secp256k1(key) => Self::Secp256k1(key.into_array().into()),
+            account::SignerIdentity::Ed25519(key) => Self::Ed25519(key.into_array()),
+            account::SignerIdentity::Bls12381(key) => Self::Bls12381(key.into_array().into()),
+            account::SignerIdentity::FnDsa512(key) => Self::FnDsa512(key.into_array().into()),
+            account::SignerIdentity::Keyless { address_seed } => Self::Keyless {
+                address_seed: address_seed.into_array(),
+            },
+        }
+    }
+}
+
+/// Decode an instruction for an official Milon application.
+///
+/// Official decoders are dispatched directly from the SDK-owned IDL modules,
+/// avoiding consumer-local inventory registration requirements.
+///
+/// or `idl_core::decode_instruction(wire)`
+pub fn decode_instruction(
+    wire: impl AsRef<[u8]>,
+) -> idl_core::Result<idl_core::DecodedInstruction> {
+    let wire = wire.as_ref();
+    match wire.first().copied() {
+        Some(account::APP_ID) => account::decode_decoded_instruction(wire),
+        Some(commission::APP_ID) => commission::decode_decoded_instruction(wire),
+        Some(dex::APP_ID) => dex::decode_decoded_instruction(wire),
+        Some(funds::APP_ID) => funds::decode_decoded_instruction(wire),
+        Some(hongbao::APP_ID) => hongbao::decode_decoded_instruction(wire),
+        Some(identity::APP_ID) => identity::decode_decoded_instruction(wire),
+        Some(keyless::APP_ID) => keyless::decode_decoded_instruction(wire),
+        Some(lucky_box::APP_ID) => lucky_box::decode_decoded_instruction(wire),
+        Some(social::APP_ID) => social::decode_decoded_instruction(wire),
+        Some(validator::APP_ID) => {
+            // App id 7 belonged to the historical randomness app before Validator was registered.
+            let decoded = validator::decode_decoded_instruction(wire)?;
+            if matches!(&decoded.token, idl_core::Token::Unknown { .. }) {
+                let legacy_decoded = randomness::decode_decoded_instruction(wire)?;
+                if matches!(&legacy_decoded.token, idl_core::Token::Unknown { .. }) {
+                    Ok(decoded)
+                } else {
+                    Ok(legacy_decoded)
+                }
+            } else {
+                Ok(decoded)
+            }
+        },
+        Some(sftoken::APP_ID) => {
+            let decoded = sftoken::decode_decoded_instruction(wire)?;
+            if matches!(&decoded.token, idl_core::Token::Unknown { .. }) {
+                let legacy_decoded = nft::decode_decoded_instruction(wire)?;
+                if matches!(&legacy_decoded.token, idl_core::Token::Unknown { .. }) {
+                    Ok(decoded)
+                } else {
+                    Ok(legacy_decoded)
+                }
+            } else {
+                Ok(decoded)
+            }
+        },
+        Some(staking::APP_ID) => staking::decode_decoded_instruction(wire),
+        Some(system::APP_ID) => system::decode_decoded_instruction(wire),
+        Some(token::APP_ID) => token::decode_decoded_instruction(wire),
+        Some(demo::APP_ID) => {
+            let decoded = demo::decode_decoded_instruction(wire)?;
+            if matches!(&decoded.token, idl_core::Token::Unknown { .. }) {
+                let legacy_decoded = randomness_demo::decode_decoded_instruction(wire)?;
+                if matches!(&legacy_decoded.token, idl_core::Token::Unknown { .. }) {
+                    Ok(decoded)
+                } else {
+                    Ok(legacy_decoded)
+                }
+            } else {
+                Ok(decoded)
+            }
+        },
+        Some(app_id) => Ok(idl_core::DecodedInstruction {
+            app_id,
+            app_name: "Unknown",
+            instruction_name: "Unknown",
+            token: idl_core::Token::Unknown {
+                raw_bytes: wire.to_vec(),
+                type_tag: u64::from(app_id),
+            },
+        }),
+        None => Err(idl_core::Error::InvalidInstructionFormat),
+    }
+}
+
+/// Decodes a resource payload using the official Milon IDL registry.
+pub fn decode_resource(
+    type_tag: u64,
+    resource_raw: impl AsRef<[u8]>,
+) -> idl_core::Result<idl_core::DecodedResource> {
+    idl_core::decode_resource(type_tag, resource_raw)
+}
+
+struct TransactionResponseDecoder;
+
+impl primitives::ResponseDecoder for TransactionResponseDecoder {
+    type Error = idl_core::Error;
+    type Event = idl_core::DecodedEvent;
+    type Resource = idl_core::DecodedResource;
+
+    fn decode_resource<'a>(
+        &self,
+        type_tag: u64,
+        bytes: &'a [u8],
+    ) -> Result<(Self::Resource, &'a [u8]), Self::Error> {
+        idl_core::decode_resource_prefix(type_tag, bytes)
+    }
+
+    fn decode_resource_complete(
+        &self,
+        type_tag: u64,
+        bytes: &[u8],
+    ) -> Result<Self::Resource, Self::Error> {
+        idl_core::decode_resource(type_tag, bytes)
+    }
+
+    fn decode_event<'a>(
+        &self,
+        type_tag: u64,
+        bytes: &'a [u8],
+    ) -> Result<(Self::Event, &'a [u8]), Self::Error> {
+        idl_core::decode_event_prefix(type_tag, bytes)
+    }
+
+    fn decode_event_complete(
+        &self,
+        type_tag: u64,
+        bytes: &[u8],
+    ) -> Result<Self::Event, Self::Error> {
+        self.decode_event(type_tag, bytes).map(|(event, _)| event)
+    }
+}
+
+/// Decodes the response returned by transaction simulation.
+pub fn decode_transaction_response(
+    bytes: &[u8],
+) -> Result<
+    SimulationReceipt<idl_core::DecodedResource, idl_core::DecodedEvent>,
+    DecodeError<idl_core::Error>,
+> {
+    primitives::decode_simulate_transaction_response(bytes, &TransactionResponseDecoder)
+}
+
+/// Decodes a transaction history response with resources and events.
+pub fn decode_transaction_history(
+    bytes: &[u8],
+) -> Result<
+    TxHistory<idl_core::DecodedResource, idl_core::DecodedEvent>,
+    DecodeError<idl_core::Error>,
+> {
+    primitives::decode_transaction_history(bytes, &TransactionResponseDecoder)
+}
+
+struct TransactionMetadataDecoder;
+
+/// Metadata-only event representation that keeps the exact dynamic body.
+///
+/// Indexing callers do not need the typed event value, but dropping the body
+/// would make a historical replay unable to reconstruct the original receipt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransactionMetadataEvent {
+    pub type_tag: u64,
+    pub raw_data: Vec<u8>,
+}
+
+/// Metadata-only resource representation that keeps the exact dynamic body.
+///
+/// Resource values are intentionally not converted into generated IDL types on the
+/// indexing hot path, but their bytes are retained for historical replay and
+/// deterministic cleaning.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransactionMetadataResource {
+    pub type_tag: u64,
+    pub raw_data: Vec<u8>,
+}
+
+impl primitives::ResponseDecoder for TransactionMetadataDecoder {
+    type Error = idl_core::Error;
+    type Event = TransactionMetadataEvent;
+    type Resource = TransactionMetadataResource;
+
+    fn decode_resource<'a>(
+        &self,
+        type_tag: u64,
+        bytes: &'a [u8],
+    ) -> Result<(Self::Resource, &'a [u8]), Self::Error> {
+        let (_, remaining) = idl_core::decode_resource_prefix(type_tag, bytes)?;
+        let consumed = bytes.len().saturating_sub(remaining.len());
+        Ok((
+            TransactionMetadataResource {
+                type_tag,
+                raw_data: bytes[..consumed].to_vec(),
+            },
+            remaining,
+        ))
+    }
+
+    fn decode_resource_complete(
+        &self,
+        type_tag: u64,
+        bytes: &[u8],
+    ) -> Result<Self::Resource, Self::Error> {
+        self.decode_resource(type_tag, bytes)
+            .map(|(resource, _)| resource)
+    }
+
+    fn decode_event<'a>(
+        &self,
+        type_tag: u64,
+        bytes: &'a [u8],
+    ) -> Result<(Self::Event, &'a [u8]), Self::Error> {
+        let (_, remaining) = idl_core::decode_event_prefix(type_tag, bytes)?;
+        let consumed = bytes.len().saturating_sub(remaining.len());
+        Ok((
+            TransactionMetadataEvent {
+                type_tag,
+                raw_data: bytes[..consumed].to_vec(),
+            },
+            remaining,
+        ))
+    }
+
+    fn decode_event_complete(
+        &self,
+        type_tag: u64,
+        bytes: &[u8],
+    ) -> Result<Self::Event, Self::Error> {
+        self.decode_event(type_tag, bytes).map(|(event, _)| event)
+    }
+}
+
+/// Decode transaction metadata while retaining raw resource and event values.
+pub fn decode_transaction_history_metadata(
+    bytes: &[u8],
+) -> Result<
+    TxHistory<TransactionMetadataResource, TransactionMetadataEvent>,
+    DecodeError<idl_core::Error>,
+> {
+    primitives::decode_transaction_history(bytes, &TransactionMetadataDecoder)
+}

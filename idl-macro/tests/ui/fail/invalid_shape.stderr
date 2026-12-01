@@ -1,0 +1,5 @@
+error: invalid IDL `tests/ui/fail/invalid_shape.idl.json`: struct type must not define entries at types.0.variants
+ --> tests/ui/fail/invalid_shape.rs:5:6
+  |
+5 | idl!("tests/ui/fail/invalid_shape.idl.json");
+  |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,41 @@
+{
+  "metadata": {
+    "app_id": 1,
+    "name": "demo"
+  },
+  "instructions": [
+    {
+      "name": "UseMode",
+      "kind": "view",
+      "discriminator": 0,
+      "handler": "use_mode",
+      "args": [
+        {
+          "name": "mode",
+          "type": "DemoMode"
+        }
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "DemoMode",
+      "kind": "enum",
+      "typeTag": 201,
+      "variants": [
+        {
+          "name": "Three",
+          "kind": "tuple",
+          "fields": [
+            {
+              "type": "u8"
+            },
+            {
+              "type": "i16"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

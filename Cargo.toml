@@ -1,0 +1,84 @@
+[workspace.package]
+version = "0.1.0"
+authors = ["Milon Labs <dev@milonlabs.com>"]
+edition = "2024"
+rust-version = "1.89.0"
+license = "Apache-2.0"
+publish = false
+repository = "https://github.com/MilonLabs/milon-sdk-rust"
+homepage = "https://www.milonlabs.com"
+
+[workspace]
+resolver = "3"
+members = [
+    "primitives",
+    "idl-core",
+    "idl-macro",
+    "types",
+    "transport",
+    "rpc-client",
+    "provider",
+    "local-wallet",
+    "milon-client",
+]
+
+[workspace.dependencies]
+# inner
+milon_primitives = { path = "primitives" }
+milon_idl_core = { path = "idl-core" }
+milon_idl_macro = { path = "idl-macro" }
+milon_rpc_types = { path = "types" }
+milon_provider = { path = "provider" }
+milon_rpc_client = { path = "rpc-client" }
+milon_transport = { path = "transport" }
+milon_local_wallet = { path = "local-wallet" }
+milon_client = { package = "milon-client", path = "milon-client" }
+
+# app infrastructure
+client_common = { package = "client-common", path = "../app-infra/client-common" }
+
+# milon chain
+milon_wallet = { git = "https://github.com/MilonLabs/milon-crates.git", tag = "v0.1.0" }
+milon_crypto = { git = "https://github.com/MilonLabs/milon-crates.git", tag = "v0.1.0" }
+
+
+inventory = "0.3"
+serde = { version = "1.0", features = ["derive", "rc"] }
+serde_json = "1.0"
+postcard = { version = "1.1", features = ["use-std"] }
+bytes = "1.11"
+thiserror = "2"
+bs58 = "0.5"
+log = "0.4"
+env_logger = "0.11"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["net"] }
+blake3 = { version = "1", features = [] }
+blst = "0.3"
+ahash = "0.8"
+arrayvec = "0.7"
+syn = "3"
+quote = "1.0"
+proc-macro2 = { version = "1.0", features = ["span-locations"] }
+tempfile = "3"
+convert_case = "0.11"
+zeroize = "1.8"
+futures-core = "0.3"
+futures-util = "0.3"
+http = "1"
+http-body = "1"
+pin-project = "1.1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+tower = { version = "0.5", features = ["util", "timeout", "retry", "balance"] }
+tracing = "0.1"
+url = "2"
+tonic = { version = "0.14", features = ["transport", "tls-ring", "tls-webpki-roots"] }
+
+rand = { version = "0.10", features = ["std", "std_rng"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+bip39 = "2"
+near-slip10 = "0.4"
+hkdf = "0.13"
+sha2 = "0.11"
+fn-dsa = "0.3"
+trybuild = "1"

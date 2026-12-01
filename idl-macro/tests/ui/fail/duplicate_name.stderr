@@ -1,0 +1,5 @@
+error: invalid IDL `tests/ui/fail/duplicate_name.idl.json`: duplicate instruction name `Lookup` at instructions.1.name; first seen at instructions.0.name
+ --> tests/ui/fail/duplicate_name.rs:5:6
+  |
+5 | idl!("tests/ui/fail/duplicate_name.idl.json");
+  |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,15 @@
+{
+  "metadata": {
+    "app_id": 1,
+    "name": "demo"
+  },
+  "instructions": [
+    {
+      "name": "1Invalid",
+      "kind": "view",
+      "discriminator": 0,
+      "handler": "lookup",
+      "args": []
+    }
+  ]
+}

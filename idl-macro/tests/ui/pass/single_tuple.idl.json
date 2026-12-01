@@ -1,0 +1,23 @@
+{
+  "metadata": {
+    "app_id": 2,
+    "name": "tuple_demo"
+  },
+  "instructions": [
+    {
+      "name": "Wrap",
+      "kind": "view",
+      "discriminator": 0,
+      "handler": "wrap",
+      "args": [
+        {
+          "name": "value",
+          "type": "tuple<u8>"
+        }
+      ],
+      "returns": {
+        "type": "tuple<u8>"
+      }
+    }
+  ]
+}

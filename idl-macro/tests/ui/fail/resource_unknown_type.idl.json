@@ -1,0 +1,29 @@
+{
+  "metadata": {
+    "app_id": 1,
+    "name": "resource_unknown_type"
+  },
+  "instructions": [
+    {
+      "name": "Ping",
+      "kind": "entry",
+      "discriminator": 1,
+      "handler": "ping",
+      "args": []
+    }
+  ],
+  "types": [
+    {
+      "name": "Address",
+      "kind": "builtin",
+      "typeTag": 17438174819379414968
+    }
+  ],
+  "resources": [
+    {
+      "name": "_Missing",
+      "type": "MissingType",
+      "typeTag": 42
+    }
+  ]
+}
