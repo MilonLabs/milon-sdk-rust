@@ -1,0 +1,15 @@
+{
+  "metadata": {
+    "app_id": 1,
+    "name": "reserved_type_name"
+  },
+  "instructions": [],
+  "types": [
+    {
+      "name": "bool",
+      "kind": "struct",
+      "typeTag": 303,
+      "fields": []
+    }
+  ]
+}

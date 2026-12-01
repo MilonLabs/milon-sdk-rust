@@ -1,0 +1,22 @@
+{
+  "metadata": {
+    "app_id": 1,
+    "name": "duplicate_name"
+  },
+  "instructions": [
+    {
+      "name": "Lookup",
+      "kind": "view",
+      "discriminator": 0,
+      "handler": "lookup_first",
+      "args": []
+    },
+    {
+      "name": "Lookup",
+      "kind": "view",
+      "discriminator": 1,
+      "handler": "lookup_second",
+      "args": []
+    }
+  ]
+}

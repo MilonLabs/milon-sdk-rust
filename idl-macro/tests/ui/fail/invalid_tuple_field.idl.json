@@ -1,0 +1,26 @@
+{
+  "metadata": {
+    "app_id": 6,
+    "name": "invalid_tuple_field"
+  },
+  "instructions": [],
+  "types": [
+    {
+      "name": "Mode",
+      "kind": "enum",
+      "typeTag": 302,
+      "variants": [
+        {
+          "name": "Pair",
+          "kind": "tuple",
+          "fields": [
+            {
+              "name": "1",
+              "type": "u8"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

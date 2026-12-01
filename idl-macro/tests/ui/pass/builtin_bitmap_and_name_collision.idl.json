@@ -1,0 +1,72 @@
+{
+  "metadata": {
+    "app_id": 9,
+    "name": "collision"
+  },
+  "instructions": [
+    {
+      "name": "Metadata",
+      "kind": "view",
+      "discriminator": 0,
+      "handler": "metadata",
+      "args": [
+        {
+          "name": "bits",
+          "type": "Bitmap64"
+        },
+        {
+          "name": "tx_hash",
+          "type": "B256"
+        },
+        {
+          "name": "instruction",
+          "type": "bytes"
+        },
+        {
+          "name": "any_signer",
+          "type": "AnySigner"
+        }
+      ],
+      "returns": {
+        "type": "Metadata"
+      }
+    },
+    {
+      "name": "Transfer",
+      "kind": "entry",
+      "discriminator": 1,
+      "handler": "transfer"
+    }
+  ],
+  "types": [
+    {
+      "name": "Metadata",
+      "kind": "struct",
+      "typeTag": 101,
+      "fields": [
+        {
+          "name": "bits",
+          "type": "Bitmap64"
+        },
+        {
+          "name": "tx_hash",
+          "type": "B256"
+        },
+        {
+          "name": "instruction",
+          "type": "bytes"
+        },
+        {
+          "name": "any_signer",
+          "type": "AnySigner"
+        }
+      ]
+    },
+    {
+      "name": "Transfer",
+      "kind": "struct",
+      "typeTag": 102,
+      "fields": []
+    }
+  ]
+}

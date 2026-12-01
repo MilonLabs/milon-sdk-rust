@@ -1,0 +1,5 @@
+error: invalid IDL `tests/ui/fail/duplicate_discriminator.idl.json`: duplicate instruction discriminator `0` at instructions.1.discriminator; first seen at instructions.0.discriminator
+ --> tests/ui/fail/duplicate_discriminator.rs:5:6
+  |
+5 | idl!("tests/ui/fail/duplicate_discriminator.idl.json");
+  |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

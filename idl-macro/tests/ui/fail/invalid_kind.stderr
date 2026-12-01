@@ -1,0 +1,5 @@
+error: invalid IDL `tests/ui/fail/invalid_kind.idl.json`: invalid instruction kind `readonly` at instructions.0.kind; expected `entry` or `view`
+ --> tests/ui/fail/invalid_kind.rs:5:6
+  |
+5 | idl!("tests/ui/fail/invalid_kind.idl.json");
+  |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

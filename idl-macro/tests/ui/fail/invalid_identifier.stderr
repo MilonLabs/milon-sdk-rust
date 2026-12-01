@@ -1,0 +1,5 @@
+error: invalid IDL `tests/ui/fail/invalid_identifier.idl.json`: invalid identifier `1Invalid` at instructions.0.name
+ --> tests/ui/fail/invalid_identifier.rs:5:6
+  |
+5 | idl!("tests/ui/fail/invalid_identifier.idl.json");
+  |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,22 @@
+{
+  "metadata": {
+    "app_id": 1,
+    "name": "demo"
+  },
+  "instructions": [
+    {
+      "name": "First",
+      "kind": "entry",
+      "discriminator": 0,
+      "handler": "first",
+      "args": []
+    },
+    {
+      "name": "Second",
+      "kind": "view",
+      "discriminator": 0,
+      "handler": "second",
+      "args": []
+    }
+  ]
+}

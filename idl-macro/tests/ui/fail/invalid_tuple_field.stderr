@@ -1,0 +1,5 @@
+error: invalid IDL `tests/ui/fail/invalid_tuple_field.idl.json`: invalid tuple field name `1` at types.0.variants.0.fields.0.name; expected `0`
+ --> tests/ui/fail/invalid_tuple_field.rs:5:6
+  |
+5 | idl!("tests/ui/fail/invalid_tuple_field.idl.json");
+  |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

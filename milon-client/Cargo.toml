@@ -1,0 +1,50 @@
+[package]
+name = "milon-client"
+version = "0.1.0"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+grpc = ["dep:tonic", "milon_transport/grpc"]
+
+[dependencies]
+milon_idl_core = { workspace = true, features = ["json"] }
+milon_idl_macro.workspace = true
+milon_primitives.workspace = true
+milon_rpc_types.workspace = true
+milon_transport.workspace = true
+milon_rpc_client.workspace = true
+tonic = { workspace = true, optional = true }
+milon_provider.workspace = true
+milon_local_wallet.workspace = true
+client_common.workspace = true
+postcard.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tower.workspace = true
+tracing.workspace = true
+futures-util.workspace = true
+
+milon_crypto.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+bytes.workspace = true
+http.workspace = true
+reqwest.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+bytes.workspace = true
+futures-util.workspace = true
+milon_rpc_client.workspace = true
+milon_rpc_types.workspace = true
+milon_transport.workspace = true
+postcard.workspace = true
+tokio.workspace = true
+tower.workspace = true

@@ -1,0 +1,5 @@
+error: invalid IDL `tests/ui/fail/type_nesting_too_deep.idl.json`: IDL type nesting exceeds maximum depth 64 at instructions.0.args.0.type
+ --> tests/ui/fail/type_nesting_too_deep.rs:5:6
+  |
+5 | idl!("tests/ui/fail/type_nesting_too_deep.idl.json");
+  |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

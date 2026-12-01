@@ -1,0 +1,21 @@
+{
+  "metadata": {
+    "app_id": 1,
+    "name": "invalid_shape"
+  },
+  "instructions": [],
+  "types": [
+    {
+      "name": "Record",
+      "kind": "struct",
+      "typeTag": 301,
+      "fields": [],
+      "variants": [
+        {
+          "name": "Unexpected",
+          "kind": "unit"
+        }
+      ]
+    }
+  ]
+}
