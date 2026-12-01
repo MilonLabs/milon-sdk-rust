@@ -3,7 +3,7 @@
 The Rust SDK for [Milon](https://www.milonlabs.com) provides HTTP and gRPC
 clients, typed IDL bindings, and local wallet signing. Use it to query Milon
 nodes, build and sign transactions, and simulate or submit them. See the
-[SDK usage guide](Rust-SDK-usage.md) for examples.
+[SDK usage guide](Rust-SDK-Guide.md) for examples.
 
 The workspace crates are marked `publish = false`. Cargo fetches `milon_wallet`
 and `milon_crypto` from [MilonLabs/milon-crates](https://github.com/MilonLabs/milon-crates)
@@ -47,7 +47,7 @@ endpoint is:
 http://127.0.0.1:6280/milon/v1
 ```
 
-See [`Rust-SDK-usage.md`](Rust-SDK-usage.md) for provider construction,
+See [`Rust-SDK-Guide.md`](Rust-SDK-Guide.md) for provider construction,
 retry/timeout behavior, transaction signing, queries, decoding, and
 application APIs.
 
@@ -140,7 +140,7 @@ fn connect_provider(rpc_url: &str) -> Result<milon_provider::RootProvider, url::
 - `FnDsa512`
 
 For new Milon SDK development, prefer `FnDsa512` when possible. The
-[SDK usage guide](Rust-SDK-usage.md) demonstrates cross-signing a
+[SDK usage guide](Rust-SDK-Guide.md) demonstrates cross-signing a
 multi-instruction transaction with multiple signers.
 
 Typical signing flow:

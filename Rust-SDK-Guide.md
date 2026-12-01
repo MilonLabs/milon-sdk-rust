@@ -1,14 +1,14 @@
-# Milon Rust SDK 使用指南
+# Milon Rust SDK Usage Guide
 
-本文面向使用 Rust 访问 Milon RPC、构造和签名交易、执行 view 查询以及调用 Token/Account 应用的开发者。文中的代码直接使用 SDK 公共 API；RPC 地址、账户和 Token 地址请替换为你的网络配置。
+This guide is for Rust developers who use Milon RPC, build and sign transactions, run view queries, or call the Token and Account applications. The examples use public SDK APIs. Substitute the RPC endpoints, accounts, and token addresses for your network.
 
-> **安全提示**：私钥、助记词和签名结果只应保存在受保护的运行环境中。文中的固定 seed、示例助记词和地址仅用于演示，不能用于生产资产。
+> **Security note.** Keep private keys, mnemonics, and signatures in a protected runtime environment. The fixed seeds, sample mnemonics, and addresses in this guide are for demonstration only. Never use them for production assets.
 
-## 1. 依赖与统一 Provider
+## 1. Dependencies and Provider Setup
 
-### 1.1 依赖
+### 1.1 Dependencies
 
-应用至少需要以下 crate。若应用位于同一个 Cargo workspace，可使用 workspace dependency；发布到 registry 时使用对应版本号。
+Applications need at least the following crates. Use workspace dependencies within the same Cargo workspace, or use the corresponding versions when consuming the crates from a registry.
 
 ```toml
 [dependencies]
@@ -27,9 +27,9 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 url = "2"
 ```
 
-### 1.2 推荐的统一构造方式
+### 1.2 Recommended Provider Setup
 
-后文默认使用下面的 `build_provider`。它构造的是没有 terminal wallet filler 的查询/请求 provider：
+The examples below use this `build_provider` function to build a provider for queries and requests without a terminal wallet filler.
 
 ```rust
 use milon_client::reliable_transport;
@@ -59,17 +59,17 @@ async fn main() -> Result<(), Box<dyn Error>> {
 }
 ```
 
-`ProviderBuilder::new()` 默认启用 `ChainIdFiller` 和 `StampFiller`。它们只在填充 `TransactionRequest` 时使用，不会改变 view call。`ProviderBuilder::default()` 是空 filler；需要时可调用 `.with_recommended_fillers()` 重新启用，或用 `.disable_recommended_fillers()` 关闭推荐 filler。
+`ProviderBuilder::new()` enables `ChainIdFiller` and `StampFiller` by default. These fillers populate `TransactionRequest` and leave view calls untouched. `ProviderBuilder::default()` starts with an empty filler stack. Use `.with_recommended_fillers()` to enable the recommended fillers or `.disable_recommended_fillers()` to disable them.
 
-### 1.3 timeout 与 retry
+### 1.3 Timeouts and Retries
 
-`milon_client::reliable_transport` 是 SDK 提供的推荐封装：
+The SDK recommends using `milon_client::reliable_transport`.
 
-- 每次 RPC 请求的总时间上限为 10 秒，包含重试过程中各次调用；超时会转换为 `TransportError::Timeout`。
-- 默认允许 5 次额外重试，因此最多发起 6 次请求。
-- 使用指数退避。
-- 会重试连接不可用、传输超时、HTTP 408、429 和 5xx。
-- 不会重试线缆编码/解码错误、应用自定义错误以及其他确定性错误。
+- Each RPC request has a total timeout of 10 seconds across all attempts. A timeout returns `TransportError::Timeout`.
+- By default, up to five retries are allowed, for a maximum of six attempts.
+- Retries use exponential backoff.
+- The transport retries unavailable connections, transport timeouts, HTTP 408, HTTP 429, and HTTP 5xx responses.
+- Wire encoding and decoding errors, custom application errors, and other deterministic failures are returned immediately.
 
 ```rust
 let transport = HttpInvokeTransport::new(Url::parse(rpc_url)?);
@@ -78,15 +78,15 @@ let client = RpcClient::builder()
 let provider = ProviderBuilder::new().connect_client(client);
 ```
 
-`reliable_transport` 的默认 timeout 和 retry 次数是固定策略：`RPC_REQUEST_TIMEOUT` 为 10 秒，`DEFAULT_RETRY_TIMES` 为 5。如果需要改变重试次数，可以使用 `milon_client::ClientRetryPolicy::new(n)` 作为 Tower retry policy 自行组合 transport；timeout 仍应包住整个 retry service，以便限制整个 RPC 操作，而不是只限制单次尝试。无论是否自定义，都不要对已经明确失败的交易盲目重试：查询通常安全，提交交易应结合交易幂等性和 hash 查询确认结果。
+`reliable_transport` sets `RPC_REQUEST_TIMEOUT` to 10 seconds and `DEFAULT_RETRY_TIMES` to 5. To customize the retry count, compose the transport with `milon_client::ClientRetryPolicy::new(n)` as the Tower retry policy. Apply the timeout around the entire retry service so it bounds the full RPC operation. Queries are usually safe to retry. Before retrying a failed transaction submission, consider its idempotency and check its status by hash.
 
-后文所有 provider 代码都从 `build_provider` 获得 `provider`；不会重新创建另一种 RPC 连接。
+All provider examples below obtain `provider` from `build_provider` and reuse that connection.
 
-### 1.4 使用 gRPC RPC
+### 1.4 Using gRPC
 
-gRPC 和 HTTP RPC 的区别只在 transport 的构建方式，二者都会把请求交给同一套 `RpcClient` 和 `Provider`。gRPC 使用 postcard-over-gRPC 的 unary RPC，通常连接 `50051` 端口；HTTP RPC 使用 `HttpInvokeTransport` 发送 HTTP 请求，通常连接 `/milon/v1` endpoint。
+gRPC and HTTP use the same `RpcClient` and `Provider` APIs. Their transport setup differs. gRPC uses unary postcard-over-gRPC calls, typically on port `50051`. HTTP sends requests through `HttpInvokeTransport`, typically to the `/milon/v1` endpoint.
 
-使用 gRPC 时，需要为两个 crate 启用 `grpc` feature：
+Enable the `grpc` feature on both crates to use gRPC.
 
 ```toml
 [dependencies]
@@ -94,7 +94,7 @@ milon-client = { version = "1", features = ["grpc"] }
 milon-transport = { version = "1", features = ["grpc"] }
 ```
 
-下面是一个完整的 gRPC 使用示例。健康检查是可选的；它适合在应用启动时确认节点的版本化 gRPC RPC 服务已经处于 serving 状态。
+The following example shows the full gRPC setup. An optional startup health check confirms that the node's versioned gRPC service is serving.
 
 ```rust
 use milon_client::reliable_grpc_transport;
@@ -122,7 +122,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .into());
     }
 
-    // 只有 transport 的构建方式不同；RpcClient 和 Provider API 与 HTTP RPC 相同。
+    // Only transport setup differs. The RpcClient and Provider APIs are the same as for HTTP.
     let transport = GrpcInvokeTransport::connect(config).await?;
     let client = RpcClient::builder()
         .transport(reliable_grpc_transport(transport), false);
@@ -156,7 +156,7 @@ fn build_grpc_config(endpoint: String) -> Result<GrpcTransportConfig, Box<dyn Er
 }
 ```
 
-启用 TLS 时，将 endpoint 改为 `https://`，并可通过以下环境变量提供 CA 证书和 TLS 服务域名：
+To enable TLS, use an `https://` endpoint. You can provide a CA certificate and TLS server name using these environment variables.
 
 ```text
 MILON_GRPC_URL=https://node.example.com:50051
@@ -164,24 +164,24 @@ MILON_GRPC_CA_FILE=/path/to/ca.pem
 MILON_GRPC_TLS_DOMAIN=node.example.com
 ```
 
-gRPC 与 HTTP RPC 的构建对比如下：
+The following table compares gRPC and HTTP setup.
 
-| 项目 | HTTP RPC | gRPC RPC |
+| Item | HTTP RPC | gRPC RPC |
 | --- | --- | --- |
 | transport | `HttpInvokeTransport::new(Url::parse(rpc_url)?)` | `GrpcInvokeTransport::connect(GrpcTransportConfig::new(endpoint)).await?` |
-| 可靠传输封装 | `reliable_transport(transport)` | `reliable_grpc_transport(transport)` |
-| `RpcClient` 构建 | `RpcClient::builder().transport(..., false)` | 完全相同 |
-| `Provider` 构建 | `ProviderBuilder::new().connect_client(client)` | 完全相同 |
-| 上层调用 | `provider.get_chain_head()`、`call`、`multicall`、交易发送等 | 完全相同 |
-| 连接建立 | `HttpInvokeTransport::new` 同步创建 | `GrpcInvokeTransport::connect` 异步建立连接 |
+| Reliable transport wrapper | `reliable_transport(transport)` | `reliable_grpc_transport(transport)` |
+| `RpcClient` setup | `RpcClient::builder().transport(..., false)` | Same |
+| `Provider` setup | `ProviderBuilder::new().connect_client(client)` | Same |
+| Provider calls | `provider.get_chain_head()`, `call`, `multicall`, transaction submission, and others | Same |
+| Connection setup | Synchronous `HttpInvokeTransport::new` | Asynchronous `GrpcInvokeTransport::connect` |
 
-因此，切换 gRPC 不需要修改上层 provider 或业务代码。只需替换 transport、对应的可靠传输封装，并在 gRPC 连接初始化处使用 `.await`；provider 创建完成后，查询、simulate、fill、签名和交易发送的用法与 HTTP RPC 没有区别。建议把两种 transport 的构建封装在不同的 `build_provider` 函数中，让后续业务代码只依赖统一的 provider 类型和 trait。
+To switch to gRPC, replace the transport and reliability wrapper and await the gRPC connection. Queries, simulation, filling, signing, and transaction submission use the same provider APIs. Wrap each transport setup in its own `build_provider` function so application code can depend on the shared provider types and traits.
 
-## 2. LocalWallet 与签名
+## 2. LocalWallet and Signing
 
-### 2.1 单签
+### 2.1 Single-Signer Transactions
 
-`LocalWallet::new` 接受一个 `LocalSigner`，该 signer 的地址成为默认账户。SDK 支持 `Ed25519`、`Secp256k1`、`Bls12381` 和 `FnDsa512`；通过 `LocalSigner::from_secret_key` 或 `LocalSigner::random` 创建 signer。
+`LocalWallet::new` takes a `LocalSigner` and uses its address as the default account. The SDK supports `Ed25519`, `Secp256k1`, `Bls12381`, and `FnDsa512`. Create a signer with `LocalSigner::from_secret_key` or `LocalSigner::random`.
 
 ```rust
 use milon_crypto::secretkey::SecretKey;
@@ -195,7 +195,7 @@ println!("default account: {}", wallet.default_account());
 println!("public key: {}", wallet.default_public_key()?.to_bs58());
 ```
 
-对一个已经有 `chain_id`、`stamp`、payer 和 instruction 的 `Transaction`，单签可以直接调用：
+For a `Transaction` that already has a `chain_id`, `stamp`, payer, and instructions, sign it directly.
 
 ```rust
 let mut transaction = Transaction::new_with_stamp(
@@ -207,11 +207,11 @@ let mut transaction = Transaction::new_with_stamp(
 wallet.sign_transaction(&mut transaction)?;
 ```
 
-`sign_transaction` 会为所有 instruction 建立默认授权，并把默认账户作为 payer。需要精确控制每个 instruction 的授权时，使用 `SigningPlan`。
+`sign_transaction` authorizes all instructions by default and uses the default account as the payer. Use `SigningPlan` to control authorization for individual instructions.
 
-### 2.2 SigningPlan 与多签
+### 2.2 SigningPlan and Multisig
 
-`AccountAuthorization` 把一个账户和它要签名的 instruction 下标绑定起来；下标从 0 开始。`SigningPlan::new(payer)` 指定交易 payer，随后用 `.authorize(...)` 加入授权。
+`AccountAuthorization` associates an account with the zero-based instruction indices it signs. Set the transaction payer with `SigningPlan::new(payer)` and add authorizations with `.authorize(...)`.
 
 ```rust
 use milon_local_wallet::{AccountAuthorization, LocalWallet, SigningPlan};
@@ -231,9 +231,9 @@ let prepared = wallet.prepare_signing_plan(plan, account_snapshots)?;
 wallet.sign_transaction_with_plan(&mut transaction, &prepared)?;
 ```
 
-上例中的 `account_snapshots` 是链上账户 signer/weight/threshold 的解析结果；如果钱包只包含普通单签账户，也可以直接用 `wallet.sign_transaction`。使用 FillProvider 时，`WalletFiller` 会负责把 `SigningPlan` 和链上账户解析连接起来。
+In this example, `account_snapshots` contains signer, weight, and threshold information resolved from on-chain accounts. A wallet with ordinary single-signer accounts can call `wallet.sign_transaction` directly. With `FillProvider`, `WalletFiller` resolves on-chain accounts for the `SigningPlan`.
 
-链下多签账户可以通过 `MultisigSlot` 创建：
+Use `MultisigSlot` to configure an off-chain multisig account.
 
 ```rust
 use milon_local_wallet::{LocalSigner, LocalWallet, MultisigSlot};
@@ -247,11 +247,11 @@ let slots = vec![
 let wallet = LocalWallet::new_multisig(owner, slots, 3)?;
 ```
 
-threshold 是需要达到的权重总和。创建后，钱包按账户的 signer slot 生成对应的多签信息；不要把“有多个私钥”误认为“任意多个签名都有效”，最终是否通过由链上账户的 slot、weight 和 threshold 决定。
+The threshold is the total weight required for authorization. The wallet builds the multisig information from the account's signer slots. The on-chain slots, weights, and threshold determine which combinations of signatures are valid.
 
-### 2.3 多个 IX 交叉签名
+### 2.3 Cross-Signing Multiple Instructions
 
-一个交易可以包含多个 instruction，并让不同账户分别负责不同的 IX。下面的构造方式适合转账、应用初始化和批量操作混在一个交易中的场景：
+A transaction can contain multiple instructions with different accounts authorizing each. This setup works for transactions that combine transfers, application initialization, and batch operations.
 
 ```rust
 use milon_client::{self as sdk, demo, token};
@@ -311,7 +311,7 @@ fn build_cross_signed_request() -> Result<(TransactionRequest, LocalWallet), Box
 }
 ```
 
-这里的关键是 `SigningPlan` 使用真实 IX 下标，钱包注册的 signer 必须覆盖授权 owner。`FillProvider::fill` 会先补 chain id 和 stamp，再由 `WalletFiller` 根据 plan 完成签名。
+Use the actual instruction indices in `SigningPlan` and register signers for all authorizing owners. `FillProvider::fill` populates the chain ID and stamp before `WalletFiller` signs according to the plan.
 
 ```rust
 let provider = build_provider(rpc_url)?;
@@ -320,9 +320,9 @@ let wallet_provider = provider.with_wallet_filler(milon_client::WalletFiller::ne
 let sendable = wallet_provider.fill(request).await?;
 ```
 
-### 2.4 手工构造 Transaction 并签名
+### 2.4 Building and Signing a Transaction Manually
 
-不使用 terminal filler 时，开发者可以完全控制 transaction 的字段和签名顺序：
+Without a terminal filler, the caller controls the transaction fields and signing order.
 
 ```rust
 use milon_crypto::Address;
@@ -355,13 +355,13 @@ let transaction = build_signed_transaction(chain_id, stamp, signer)?;
 let tx_hash = provider.submit_transaction(transaction).await?;
 ```
 
-这个流程适合硬件钱包、远程签名服务或需要序列化最终交易后再传输的场景。
+This flow is suitable for hardware wallets, remote signing services, or applications that serialize the final transaction before transmitting it.
 
-## 3. simulate、fill 与发送
+## 3. Simulating, Filling, and Sending Transactions
 
 ### 3.1 simulate_transaction
 
-`simulate_transaction` 接受最终 `Transaction`，返回原始 RPC response。它不会自动执行 `ChainIdFiller`、`StampFiller` 或 `WalletFiller`，因此调用前需要自行准备字段；下面演示模拟已签名交易：
+`simulate_transaction` takes a final `Transaction` and returns the raw RPC response. Prepare all required fields before calling it, since simulation does not run `ChainIdFiller`, `StampFiller`, or `WalletFiller`. This example simulates a signed transaction.
 
 ```rust
 let wallet_provider = provider.with_wallet_filler(
@@ -380,29 +380,29 @@ let receipt = milon_client::decode_transaction_response(&raw_response)?;
 println!("simulation receipt: {receipt:#?}");
 ```
 
-通常应在 simulate 成功后再发送同一个已经填充的 transaction：
+After successful simulation, submit the same filled transaction.
 
 ```rust
 let tx_hash = provider.submit_transaction(transaction).await?;
 ```
 
-如果重新把原始 request 传给 `send_transaction`，它会重新填充并重新签名，stamp 或签名结果可能不同。
+Passing the original request to `send_transaction` fills and signs it again, so the stamp or signatures may differ.
 
-### 3.2 `submit_transaction` 与 `send_transaction` 的区别
+### 3.2 `submit_transaction` and `send_transaction`
 
-这是 SDK 中最重要的边界：
+Choose the entry point based on whether you already have a final transaction.
 
-| 项目 | `Provider::submit_transaction` | `FillProvider::send_transaction` |
+| Item | `Provider::submit_transaction` | `FillProvider::send_transaction` |
 | --- | --- | --- |
-| 输入 | 最终的 `Transaction` | 未完成的 `TransactionRequest` |
-| chain id/stamp | 调用者必须准备好 | 由普通 filler 补全 |
-| payer/signing plan | 调用者必须准备好 | request 可携带，wallet filler 可解析默认值 |
-| 签名 | 不签名、不修改 | terminal filler（通常 `WalletFiller`）负责签名 |
-| simulate 后复用 | 直接提交同一个最终 transaction | 传 request 会重新执行填充流水线 |
-| 适合场景 | 手工签名、硬件钱包、离线签名、重放同一最终字节 | 在线钱包、业务方法直接发起写交易 |
-| 失败边界 | 交易不完整时在提交入口失败 | 没有 terminal filler 时返回 `IncompleteTransaction` |
+| Input | Final `Transaction` | Incomplete `TransactionRequest` |
+| Chain ID and stamp | Supplied by the caller | Populated by regular fillers |
+| Payer and signing plan | Supplied by the caller | The request can supply them, and the wallet filler can resolve defaults |
+| Signing | Submits the transaction as supplied | The terminal filler, usually `WalletFiller`, signs |
+| Reuse after simulation | Submit the same final transaction | Passing the request runs the filling pipeline again |
+| Use cases | Manual, hardware, or offline signing and resubmitting the same final bytes | Online wallets and direct write calls from application code |
+| Failure | Rejects incomplete transactions at submission | Returns `IncompleteTransaction` without a terminal filler |
 
-`FillProvider::send_transaction` 的内部逻辑等价于：
+The following pseudocode shows how `FillProvider::send_transaction` works.
 
 ```rust
 let sendable = provider.fill(request).await?;
@@ -416,7 +416,7 @@ match sendable {
 }
 ```
 
-`with_wallet_filler` 返回一个新的静态 provider 类型，不会修改原 provider。建议保留无钱包 provider 用于查询和 simulate，再按需派生 wallet provider：
+`with_wallet_filler` returns a new statically typed provider and leaves the original provider intact. Keep the original provider for queries and simulation, and derive a wallet-enabled provider as needed.
 
 ```rust
 let read_provider = build_provider(rpc_url)?;
@@ -427,17 +427,17 @@ let balance = read_provider.balance_of(token, account).await?;
 let tx_hash = write_provider.transfer(token, recipient, amount).await?;
 ```
 
-### 3.3 vote 交易
+### 3.3 Voted Transactions
 
-链上异步多签交易必须把 request 标记为 voted，并使用：
+Mark requests for asynchronous on-chain multisig as voted and send them using this method.
 
 ```rust
 let tx_hash = wallet_provider.send_voted_transaction(request).await?;
 ```
 
-普通交易不要设置 voted 标记；vote intent 的构造见第 9 节。
+Leave the voted flag unset for ordinary transactions. See section 11 for constructing the vote intent.
 
-## 4. 助记词与 HD wallet
+## 4. Mnemonics and HD Wallets
 
 ```rust
 use milon_local_wallet::{LocalWallet, Mnemonic, SignatureAlgorithm};
@@ -469,13 +469,13 @@ let protected = LocalWallet::from_mnemonic(
 assert_ne!(first.default_account(), protected.default_account());
 ```
 
-相同 phrase、passphrase、account index 和算法会得到确定性地址；修改任一项都会改变派生结果。`Mnemonic::generate_default()` 可生成新助记词，生成后应立即以安全方式备份，不能写入日志。
+The same phrase, passphrase, account index, and algorithm produce the same address. Changing any of them changes the derivation. Generate a new mnemonic with `Mnemonic::generate_default()`, back it up securely, and keep it out of logs.
 
-## 5. View call 与 multicall
+## 5. View Calls and Multicall
 
-所有 view API 都来自 `milon_provider::IdlProviderExt`。它们只发起 `View` RPC，不需要钱包。
+All view APIs come from `milon_provider::IdlProviderExt`. They issue `View` RPC requests without requiring a wallet.
 
-### 5.1 单个 view call
+### 5.1 Single View Calls
 
 ```rust
 use milon_client::token;
@@ -487,11 +487,11 @@ let result = provider
 println!("balance: {result:?}");
 ```
 
-单个 `call` 直接返回该方法声明的 output 类型。若服务端返回 view failure，调用会返回 provider error。
+A single `call` returns the method's declared output type. A server-side view failure returns a provider error.
 
 ### 5.2 tuple `multicall`
 
-适合少量、异构且数量在编译期确定的方法。返回值是按输入顺序排列的 tuple，每个元素都保留自己的 `ViewResult`：
+Use this for small sets of heterogeneous methods with a compile-time fixed count. The tuple preserves input order, and each element has its own `ViewResult`.
 
 ```rust
 use milon_client::token;
@@ -514,7 +514,7 @@ println!("balance={balance:?}, supply={supply:?}, metadata={metadata:?}");
 
 ### 5.3 `typed_multicall`
 
-适合同一种 view method 的批量查询，返回 `Vec<ViewResult<M::Output>>`：
+Use this to batch queries for the same view method. It returns `Vec<ViewResult<M::Output>>`.
 
 ```rust
 let calls = vec![
@@ -531,7 +531,7 @@ for (account, result) in [account_a, account_b, account_c].into_iter().zip(resul
 
 ### 5.4 `dyn_multicall`
 
-适合运行时决定方法列表，或一次请求中包含不同 output 类型。`DynMulticall` 按加入顺序保存 packed instruction，返回 `Vec<ViewResult<Token>>`：
+Use this when the method list is determined at runtime or when a request includes different output types. `DynMulticall` stores packed instructions in insertion order and returns `Vec<ViewResult<Token>>`.
 
 ```rust
 use milon_idl_core::Token;
@@ -551,11 +551,11 @@ for result in results {
 }
 ```
 
-三种方式的选择：单个 `call` 最简单；tuple `multicall` 最适合固定的异构调用；`typed_multicall` 保留同类 output 的 Rust 类型；`dyn_multicall` 最灵活，但调用者需要根据 IDL discriminator 和业务顺序解释 `Token`。
+Use `call` for single requests, tuple `multicall` for fixed heterogeneous requests, and `typed_multicall` to preserve the common Rust output type. `dyn_multicall` supports runtime composition and requires the caller to interpret each `Token` by its IDL discriminator and position.
 
-## 6. Tokenizable：把 Token 转成 Rust 结构体
+## 6. Converting Tokens to Rust Structs with Tokenizable
 
-`#[derive(Tokenizable)]` 会为结构体生成 `into_token`、`from_token` 和 `from_tokens`。字段名、字段类型和嵌套结构必须与 IDL Token 一致。
+`#[derive(Tokenizable)]` generates `into_token`, `from_token`, and `from_tokens` for a struct. Field names, field types, and nesting must match the IDL token.
 
 ```rust
 use milon_idl_core::{Address, Detokenize, NamedToken, Token, Tokenizable as _};
@@ -606,7 +606,7 @@ assert_eq!(decoded, profile);
 assert_eq!(AccountProfile::from_tokens(vec![token])?, profile);
 ```
 
-将动态 multicall 的某一项转换为结构体时，先匹配结果，再调用 `from_token`：
+To convert an item from dynamic multicall into a struct, match the result first and then call `from_token`.
 
 ```rust
 let result = provider.dyn_multicall(calls).await?;
@@ -617,13 +617,13 @@ let profile = match result.into_iter().next() {
 };
 ```
 
-字段缺失、字段类型不一致或错误的 Token 结构不会 panic，而是返回 detokenize error。生产代码不要只依赖 Token 的显示文本，应依赖结构化转换结果。
+Missing fields, mismatched field types, and incorrect token structures return a detokenization error. Production code should use structured conversion results in place of a token's display text.
 
-## 7. Transaction receipt 与各类型 decode
+## 7. Decoding Transaction Receipts and Other Data
 
-### 7.1 获取并解码交易历史
+### 7.1 Fetching and Decoding Transaction History
 
-提交 hash 后，先通过 `get_transaction_by_hash` 获取原始 bytes，再让 `milon_client` 的官方 IDL registry 解码：
+After submitting a transaction, fetch its raw bytes by hash with `get_transaction_by_hash` and decode them with the official IDL registry in `milon_client`.
 
 ```rust
 use milon_client::{decode_transaction_history, decode_transaction_response};
@@ -634,12 +634,12 @@ let history = decode_transaction_history(&raw)?;
 println!("history: {history:#?}");
 ```
 
-节点返回的交易历史包含 `0x00` 格式字节（`TxHistoryType::Base`），后面才是
-Postcard 正文；批量响应中的每笔历史也各自包含格式字节。直接把完整返回值交给
-`decode_transaction_history`，不要手动去掉前缀。解码器拒绝未知格式，继续支持
-`MSDK` framed 格式；不自动猜测没有格式字节的旧 Postcard 历史，因为两者无法可靠区分。
+Each history returned by the node begins with a `0x00` format byte (`TxHistoryType::Base`).
+The Postcard payload follows the format byte. Each history in a batch has its own prefix.
+Pass the full response, including the prefix, to `decode_transaction_history`. The decoder rejects unknown formats and
+supports `MSDK` frames. It cannot reliably identify unprefixed legacy Postcard history and does not attempt to infer that format.
 
-simulation response 使用：
+Decode a simulation response as follows.
 
 ```rust
 let raw = provider.simulate_transaction(transaction).await?;
@@ -647,19 +647,19 @@ let receipt = decode_transaction_response(&raw)?;
 println!("receipt: {receipt:#?}");
 ```
 
-### 7.2 各层数据应该用什么 decode
+### 7.2 Choosing a Decoder
 
-| 原始数据 | 解码方法 | 结果 | 用途 |
+| Input | Decoder | Result | Use |
 | --- | --- | --- | --- |
-| packed instruction | `milon_client::decode_instruction` | `DecodedInstruction` | 打印应用、方法名和参数 |
-| 单个 resource | `milon_client::decode_resource(type_tag, bytes)` | `DecodedResource` | 已知道资源 type tag 时解码 |
-| simulate response | `decode_transaction_response` | `SimulationReceipt<DecodedResource, DecodedEvent>` | 检查执行结果、访问记录、事件和资源 |
-| transaction history | `decode_transaction_history` | `TxHistory<DecodedResource, DecodedEvent>` | 读取已落链交易完整历史 |
-| history 但不需要资源值 | `decode_transaction_history_metadata` | `TxHistory<(), DecodedEvent>` | 只关心事件和元数据，减少资源解码 |
-| view response | `call`/typed multicall 自动 decode | 声明的 output 或 `ViewResult` | 查询应用状态 |
-| dynamic view response | `dyn_multicall` 自动 decode | `ViewResult<Token>` | 运行时异构查询 |
+| Packed instruction | `milon_client::decode_instruction` | `DecodedInstruction` | Inspect the application, method name, and arguments |
+| Single resource | `milon_client::decode_resource(type_tag, bytes)` | `DecodedResource` | Decode a resource with a known type tag |
+| Simulation response | `decode_transaction_response` | `SimulationReceipt<DecodedResource, DecodedEvent>` | Inspect execution results, access records, events, and resources |
+| Transaction history | `decode_transaction_history` | `TxHistory<DecodedResource, DecodedEvent>` | Read the full history of an on-chain transaction |
+| Transaction history without resource values | `decode_transaction_history_metadata` | `TxHistory<(), DecodedEvent>` | Inspect events and metadata while skipping resource decoding |
+| View response | Automatic decoding by `call` or typed multicall | Declared output or `ViewResult` | Query application state |
+| Dynamic view response | Automatic decoding by `dyn_multicall` | `ViewResult<Token>` | Run heterogeneous queries at runtime |
 
-解码 instruction 的例子：
+The following example decodes an instruction.
 
 ```rust
 use milon_client::decode_instruction;
@@ -672,11 +672,11 @@ for instruction in transaction.instructions() {
 }
 ```
 
-官方 IDL 支持的 app id 会自动分派到对应 decoder；未知 app id、空 bytes 或错误 type tag 会返回错误。不要把 history bytes 当作单个 resource 直接反序列化，history 外层还包含 receipt、事件和资源长度信息。
+Recognized app IDs dispatch to the corresponding official IDL decoder. Unknown app IDs, empty byte sequences, and incorrect type tags return errors. Decode history with a history decoder because its envelope contains the receipt, events, and resource lengths.
 
-## 8. BLS12-381 聚合签名与验签
+## 8. BLS12-381 Signature Aggregation and Verification
 
-`BlsSignatureAggregator` 聚合的是同一条 message 的 BLS 签名。验签时必须同时聚合对应的 BLS public key，并使用同一 message：
+`BlsSignatureAggregator` combines BLS signatures over the same message. Verify the aggregate against that message and the aggregate of the corresponding BLS public keys.
 
 ```rust
 use blst::min_pk::AggregatePublicKey;
@@ -713,11 +713,11 @@ aggregate_signature.verify(message, &PublicKey::from(&aggregate_public_key))?;
 println!("BLS aggregate signature verified");
 ```
 
-签名者数量、签名顺序和 message 不需要写入聚合签名本身，因此业务层必须另外保存参与者列表或其公钥列表。不同 message 的签名不能直接这样聚合后验签；生产环境还应验证公钥来源、参与者权限和防重放域分离。
+The aggregate signature does not encode the signer count, signer order, or message. Store the participant or public key list separately. This verification method requires all signatures to cover the same message. In production, verify public key provenance and participant authorization, and use domain separation to prevent replay.
 
-## 9. Token Provider 常用方法
+## 9. Common Token Provider Methods
 
-Token 扩展分为只读和写入两类。只读方法可直接使用统一的 `provider`；写入方法先从它派生带 `WalletFiller` 的 provider。下面的片段展示常见 API：
+Read-only Token methods use the shared `provider` directly. For writes, derive a provider with a `WalletFiller`. The following example shows common calls.
 
 ```rust
 use milon_client::{TokenProviderExt, WalletFiller};
@@ -726,14 +726,14 @@ let read_provider = build_provider(rpc_url)?;
 let token_provider = read_provider
     .with_wallet_filler(WalletFiller::new(wallet));
 
-// 查询
+// Read operations
 let metadata = read_provider.metadata(token).await?;
 let balance = read_provider.balance_of(token, account).await?;
 let frozen = read_provider.frozen_of(token, account).await?;
 let allowance = read_provider.approval_of(token, owner, spender).await?;
 let total_supply = read_provider.total_supply(token).await?;
 
-// 写入
+// Write operations
 let create_hash = token_provider.create_token(owner, metadata.clone()).await?;
 let mint_hash = token_provider.mint(token, recipient, 1_000).await?;
 let burn_hash = token_provider.burn(token, 100).await?;
@@ -745,9 +745,9 @@ let transfer_from_hash = token_provider
     .await?;
 ```
 
-其他常用方法包括 `mint_batch`、`transfer_batch`、`transfer_with_tag`、`freeze`、`unfreeze`、`set_icon`、compliance 配置以及 `claim_faucet`。写入调用的签名账户取决于 wallet 默认账户和 request 的 signing plan；Token owner、freezer、holder 和 spender 不一定是同一个账户，调用前要确认授权关系。
+Other common methods include `mint_batch`, `transfer_batch`, `transfer_with_tag`, `freeze`, `unfreeze`, `set_icon`, compliance configuration, and `claim_faucet`. Signing depends on the wallet's default account and the request's signing plan. Check the authorization before calling, since the token owner, freezer, holder, and spender may be separate accounts.
 
-原生 MIL 使用对应的 `mil_*` 方法，例如：
+For native MIL, use the corresponding `mil_*` methods.
 
 ```rust
 let mil_balance = read_provider.mil_balance_of(account).await?;
@@ -755,9 +755,9 @@ let mil_supply = read_provider.mil_total_supply().await?;
 let tx_hash = token_provider.mil_transfer(recipient, 10).await?;
 ```
 
-## 10. Account Provider 常用方法（不含 vote）
+## 10. Common Account Provider Methods
 
-Account 的普通管理调用同样通过带 wallet filler 的 provider：
+Account management calls also use a provider with a wallet filler. Voting methods are covered in the next section.
 
 ```rust
 use milon_client::{AccountProviderExt, WalletFiller};
@@ -766,17 +766,17 @@ let read_provider = build_provider(rpc_url)?;
 let account_provider = read_provider
     .with_wallet_filler(WalletFiller::new(account_wallet));
 
-// 创建与确认账户
+// Create and confirm an account
 let faucet = account_provider.claim_faucet_with_cooldown_remaining().await?;
 let create_hash = account_provider.create_account().await?;
 let account = read_provider.account(owner).await?;
 
-// 创建多签账户：公钥、对应权重、threshold
+// Create a multisig account with public keys, corresponding weights, and a threshold
 let create_multisig_hash = account_provider
     .create_multisig(public_keys, vec![1, 2, 3], 3)
     .await?;
 
-// signer 管理
+// Manage signers
 let add_hash = account_provider.add_signer(new_public_key, 1).await?;
 let add_many_hash = account_provider
     .add_signers(new_public_keys, vec![1, 2], 2)
@@ -790,19 +790,19 @@ let resolved = read_provider.resolve_signers(owner).await?;
 println!("account={account:?}, signers={signer_info:?}, resolved={resolved:?}");
 ```
 
-`create_multisig` 的公钥顺序决定 signer slot 的 index；`add_signer`、`remove_signer` 和 `set_signer_weight` 使用 slot index，不是公钥在本地数组中的临时位置。修改 threshold 前应确认新的总权重仍能满足业务恢复策略。
+The public key order in `create_multisig` determines the signer slot indices. `add_signer`, `remove_signer`, and `set_signer_weight` use on-chain slot indices. Before changing the threshold, ensure the new total weight still supports your recovery policy.
 
-## 11. 链上异步多签与 vote
+## 11. Asynchronous On-Chain Multisig and Voting
 
-链上异步多签适用于 signer 不在同一进程、不能同时拿到所有私钥的情况。流程是：
+Use asynchronous on-chain multisig when signers run in separate processes and their private keys cannot be accessed together.
 
-1. 生成唯一的 proposal instruction 和 intent hash。
-2. owner 或 relayer 以 `vote_init` 创建链上 vote。
-3. 每个 signer 使用只包含自己 slot 的 `LocalWallet` 调用 `vote`。
-4. 查询 `get_vote`，直到 `ready == true`。
-5. relayer 使用原 proposal、payer 和 signing plan 调 `send_voted_transaction`。
+1. Generate a unique proposal instruction and intent hash.
+2. Have the owner or relayer create an on-chain vote with `vote_init`.
+3. Each signer calls `vote` using a `LocalWallet` that contains only their slot.
+4. Poll `get_vote` until `ready == true`.
+5. The relayer calls `send_voted_transaction` with the original proposal, payer, and signing plan.
 
-下面展示核心代码。proposal 必须在所有 signer 之间完全一致，不能每次重新构造出不同 stamp 或不同 instruction。
+The example below shows the core flow. Share exactly the same proposal with all signers, preserving its stamp and instructions.
 
 ```rust
 use milon_client::{AccountProviderExt, WalletFiller, account::VoteProposal};
@@ -846,7 +846,7 @@ async fn cast_vote(
 }
 ```
 
-实际构造 `VoteProposal` 时，应把同一个 packed proposal 和它的 intent hash 交给所有参与方。每个投票钱包只需要本地 signer 对应的 `MultisigSlot`：
+When constructing a `VoteProposal`, share the same packed proposal and intent hash with all participants. Each voting wallet only needs the `MultisigSlot` for its local signer.
 
 ```rust
 let vote_wallet = LocalWallet::new_multisig(
@@ -858,7 +858,7 @@ let vote_wallet = LocalWallet::new_multisig(
 let ready = cast_vote(&provider, owner, intent_hash, vote_wallet).await?;
 ```
 
-当 vote info 的 ready 字段变为 true 后，由 relayer 提交原 proposal。relayer 可以是 payer signer，而不是多签账户的每个投票 signer：
+Once the vote's ready flag is true, the relayer submits the original proposal. The relayer can sign as the payer without holding the voting signers' keys.
 
 ```rust
 let relayer_wallet = LocalWallet::new(relayer_signer);
@@ -876,31 +876,31 @@ let tx_hash = relayer_provider.send_voted_transaction(request).await?;
 println!("voted transaction: {tx_hash}");
 ```
 
-链下多签是在一次 `LocalWallet::sign_transaction` 中收集所有签名；链上异步多签则把签名收集过程拆成多个链上 vote 交易，最终由 relayer 发送带 voted 标记的 proposal。两者不能混用：已经完成链上 vote 的 proposal 应保持 instruction bytes 和 intent hash 不变。
+Off-chain multisig collects all signatures in a single `LocalWallet::sign_transaction` call. Asynchronous on-chain multisig collects them across vote transactions, and the relayer submits the voted proposal. Use these flows separately and preserve the instruction bytes and intent hash once on-chain voting has completed.
 
-## 12. 错误处理与检查清单
+## 12. Error Handling and Checklist
 
-- URL 解析错误、RPC timeout、不可用节点和 HTTP 429/5xx 属于 transport/provider 层错误；可由可靠 transport 重试，但提交后应查询 hash 确认状态。
-- `TransactionRequest` 缺少 chain id、stamp、payer 或签名计划时，先检查是否启用了推荐 filler 和正确 terminal filler。
-- `fill` 返回 `SendableTransaction::Request` 表示还没有最终签名；不能把它传给只接受最终 transaction 的 simulate 或 submit 入口。
-- `submit_transaction` 不会替你签名，也不会自动补 stamp。
-- multicall 的单项失败保存在对应 `ViewResult` 中；不要因为整个 RPC 成功就假设每个结果都成功。
-- `Tokenizable::from_token` 失败通常表示字段名或字段类型与 IDL 不一致。
-- receipt/history decode 需要正确的官方 IDL type tag；未知 app、type tag 或截断 bytes 应作为输入错误处理。
-- 多签失败时依次检查 owner、slot index、weight、threshold、授权 IX 下标和 payer 是否一致。
+- Invalid URLs, RPC timeouts, unavailable nodes, and HTTP 429 or 5xx responses surface as transport or provider errors. The reliable transport retries transient errors. Check the transaction's status by hash after submission.
+- If a `TransactionRequest` lacks the chain ID, stamp, payer, or signing plan, check that the recommended fillers and the appropriate terminal filler are enabled.
+- If `fill` returns `SendableTransaction::Request`, signing is incomplete. Simulation and submission require a final transaction.
+- Provide a signed, stamped transaction to `submit_transaction`.
+- Each multicall item records its own failure in its `ViewResult`. Inspect individual results even if the RPC succeeds.
+- A `Tokenizable::from_token` failure usually means that a field name or type differs from the IDL.
+- Receipt and history decoding require the correct official IDL type tags. Treat unknown applications, unknown type tags, and truncated bytes as input errors.
+- If multisig fails, check the owner, slot index, weight, threshold, authorized instruction indices, and payer in that order.
 
-建议在生产应用中把“构造 request”“填充/签名”“simulate”“submit”“按 hash 查询并 decode”分成独立函数，以便重试时不会误把一次签名流程执行多次。
+In production, keep request construction, filling and signing, simulation, submission, and lookup and decoding by hash in separate functions so retries do not accidentally run the signing flow again.
 
 
-## 链升级：抗量子授权与模拟响应
+## Chain Upgrade for Post-Quantum Authorization and Simulation Responses
 
-普通密钥账户（Ed25519、Secp256k1、BLS）不能扩展为多签账户。
-`create_multisig` 要求 owner 使用 FN-DSA 授权，且初始成员全部为 FN-DSA 公钥。
-已有抗量子账户可以委托普通密钥参与普通交易；账户管理操作仍需要当前 FN-DSA
-签名达到链要求的权重，普通签名及历史 vote 权重不能替代这些签名。
+Classical-key accounts (Ed25519, Secp256k1, and BLS) cannot be extended into multisig accounts.
+`create_multisig` requires FN-DSA authorization from the owner and FN-DSA public keys for all initial members.
+Existing post-quantum accounts can delegate ordinary transactions to classical keys. Account management still requires
+current FN-DSA signatures meeting the chain's required weight. Classical signatures and historical vote weight cannot satisfy that requirement.
 
-`decode_transaction_response` 现在返回 `SimulationReceipt<DecodedResource, DecodedEvent>`。
-原有的 `error`、`access`、`events`、`gas_charged` 等字段保持直接访问，新增 `signers`：
+`decode_transaction_response` now returns `SimulationReceipt<DecodedResource, DecodedEvent>`.
+Existing fields such as `error`, `access`, `events`, and `gas_charged` remain directly accessible. The response adds `signers`.
 
 ```rust,ignore
 let response = milon_client::decode_transaction_response(&raw_response)?;
@@ -910,15 +910,15 @@ for requirement in &response.signers {
 }
 ```
 
-模拟可在没有实际签名时收集 signer 要求；仍需提供交易的链 ID、时间戳、指令及其他
-必要字段。客户端应根据 `requires_pq_signature` 选择 FN-DSA 密钥，再签名和提交。
-SDK 不会根据模拟结果自动更换密钥或重签交易。旧节点响应解码后的 `signers` 为空，
-表示没有返回元数据，不能据此判定交易不需要抗量子签名。
+Simulation can collect signer requirements before signatures are available. Supply the chain ID, timestamp, instructions, and
+other required fields. Use `requires_pq_signature` to choose the appropriate FN-DSA key before signing and submitting.
+The SDK leaves key selection and re-signing to the caller. Older nodes return no signer metadata, so the decoded `signers` field is empty.
+An empty list indicates missing metadata and leaves post-quantum signature requirements undetermined.
 
-新版模拟 wire 为 `MSDK` version 2；SDK 同时支持旧版 version 1 和 legacy 响应。
-持久化历史收据保持 `Receipt` 类型，不包含模拟专用字段。
-`milon_client::idls::app_err::get_app_err(69)` 返回 `PqSignatureRequired`，
-当前 validator 错误码优先于历史 randomness 应用的同号错误。
+The current simulation wire format is `MSDK` version 2. The SDK also accepts version 1 and legacy responses.
+Persisted history receipts use `Receipt` and omit fields specific to simulation.
+`milon_client::idls::app_err::get_app_err(69)` returns `PqSignatureRequired`.
+The current validator error takes precedence over the legacy randomness application error with the same code.
 
-IDL 同步还包含 staking/validator 职责调整、token/social 的 Gift → Hongbao
-命名变更，以及 keyless 的统一 Authenticate/Bind 接口；调用已移除的旧类型需按新 IDL 迁移。
+The IDL update also changes staking and validator responsibilities, renames Gift to Hongbao in Token and Social, and
+unifies the Keyless Authenticate and Bind interfaces. Migrate calls that used removed types to the new IDL.

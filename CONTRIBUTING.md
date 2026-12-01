@@ -9,7 +9,7 @@ Install `rustfmt` and `clippy` for the pinned Rust toolchain.
    your pull request, describe what changed and report the checks you ran and
    any failures you observed.
 
-Document public API changes and update the [usage guide](Rust-SDK-usage.md)
+Document public API changes and update the [usage guide](Rust-SDK-Guide.md)
 and [changelog](CHANGELOG.md) when users need to know about them. Changes to
 IDLs, wire formats, or signing behavior should include compatibility evidence.
 Use synthetic test values for keys, mnemonics, and account credentials.
