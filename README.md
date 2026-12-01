@@ -1,11 +1,9 @@
 # milon-sdk-rust
 
-See the [Milon Rust SDK usage guide](Rust-SDK-usage.md).
-
-Milon Rust SDK workspace provides the client-side building blocks for working
-with a Milon node from Rust. It contains wire primitives, IDL code generation,
-RPC transport/client layers, a provider facade, and a local wallet for signing
-transactions.
+The Rust SDK for [Milon](https://www.milonlabs.com) provides HTTP and gRPC
+clients, typed IDL bindings, and local wallet signing. Use it to query Milon
+nodes, build and sign transactions, and simulate or submit them. See the
+[SDK usage guide](Rust-SDK-usage.md) for examples.
 
 The workspace crates are marked `publish = false`. Cargo fetches `milon_wallet`
 and `milon_crypto` from [MilonLabs/milon-crates](https://github.com/MilonLabs/milon-crates)
@@ -15,6 +13,7 @@ at tag `v0.1.0`.
 
 | Crate | Package | Purpose |
 | --- | --- | --- |
+| `milon-client` | `milon-client` | SDK entry point with application bindings, RPC providers, transaction decoding, and indexer support. |
 | `primitives` | `milon_primitives` | Chain wire primitives such as transactions, packed instructions, chain IDs, hashes, blocks, receipts, events, and signer types. |
 | `idl-core` | `milon_idl_core` | Runtime IDL model, instruction/event decoding, tokens, typed method traits, and global decoder registry. |
 | `idl-macro` | `milon_idl_macro` | `idl!` procedural macro for generating typed Rust instruction and event bindings from Milon IDL JSON files. |
@@ -26,20 +25,19 @@ at tag `v0.1.0`.
 
 ## Requirements
 
-- Rust toolchain: `nightly-2026-05-26` from `rust-toolchain.toml`.
-- Rust edition: 2024.
-- Minimum Rust version declared by the workspace: `1.89.0`.
-- Access to the MilonLabs Git repository listed above when fetching dependencies.
-- A sibling `app-infra` checkout providing `../app-infra/client-common`.
+- Rustup with the `nightly-2026-05-26` toolchain pinned in `rust-toolchain.toml`.
+- Rust edition 2024. Cargo package metadata declares Rust `1.89.0`; use the pinned toolchain for workspace development.
+- Git access to fetch the dependencies.
 
-## Build And Test
+## Quick Start
 
-From the `milon-sdk-rust` directory:
+Clone the SDK. Cargo fetches `client-common` from the
+[`app-infra` main branch](https://github.com/Alonoril/app-infra/tree/main/client-common).
 
 ```bash
+git clone https://github.com/MilonLabs/milon-sdk-rust.git
+cd milon-sdk-rust
 cargo check --workspace
-cargo test --workspace
-cargo fmt --all -- --check
 ```
 
 Networked applications require a Milon HTTP RPC endpoint. A typical local
@@ -56,6 +54,14 @@ application APIs.
 ## Using The SDK Locally
 
 Add the crates you need as path dependencies from another local crate:
+
+```toml
+[dependencies]
+milon-client = { path = "../milon-sdk-rust/milon-client" }
+```
+
+Enable the `grpc` feature on `milon-client` to use gRPC. Applications that only
+need individual SDK layers can depend on those crates directly:
 
 ```toml
 [dependencies]
@@ -162,15 +168,25 @@ milon-sdk-rust/
   local-wallet/       Local signing and wallet support
 ```
 
-## Formatting
+## Development
 
-This repository uses `rustfmt.toml` with tabs, reordered imports/modules, and
-Rust 2024 formatting style. Run formatting before sending changes:
+From the SDK directory:
 
 ```bash
-cargo fmt --all
+cargo fmt --all -- --check
+cargo check --workspace --all-targets --all-features
+cargo test --workspace --all-features
+cargo clippy --workspace --all-targets --all-features
+cargo doc --workspace --all-features --no-deps
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and
+[CHANGELOG.md](CHANGELOG.md) for version history.
+
+## Security
+
+Report vulnerabilities privately using the channels in [SECURITY.md](SECURITY.md).
 
 ## License
 
-Apache-2.0.
+Licensed under the [Apache License, Version 2.0](LICENSE).

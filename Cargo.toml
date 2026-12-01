@@ -35,7 +35,7 @@ milon_local_wallet = { path = "local-wallet" }
 milon_client = { package = "milon-client", path = "milon-client" }
 
 # app infrastructure
-client_common = { package = "client-common", path = "../app-infra/client-common" }
+client_common = { package = "client-common", git = "https://github.com/Alonoril/app-infra.git", branch = "main" }
 
 # milon chain
 milon_wallet = { git = "https://github.com/MilonLabs/milon-crates.git", tag = "v0.1.0" }

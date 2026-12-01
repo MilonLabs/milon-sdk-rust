@@ -1,5 +1,6 @@
 [package]
 name = "milon_local_wallet"
+description = "Local signing, key derivation, and multisignature support for Milon"
 version = "0.1.0"
 authors.workspace = true
 edition.workspace = true

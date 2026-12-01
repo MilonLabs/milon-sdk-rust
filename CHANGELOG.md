@@ -1,0 +1,15 @@
+# Changelog
+
+This file tracks user-visible changes. Entries follow the structure of
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+Initial public SDK source for version `0.1.0`.
+
+### Added
+
+- Typed Milon application bindings, wire types, and transaction, receipt, and event decoders.
+- HTTP and optional gRPC access to Milon nodes, with provider APIs for queries, simulation, and submission.
+- Local wallet signing, mnemonic-based derivation, and multisignature transaction support.
+- Typed access to supported indexer endpoints through the SDK facade.

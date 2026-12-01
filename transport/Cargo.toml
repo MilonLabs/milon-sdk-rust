@@ -1,5 +1,6 @@
 [package]
 name = "milon_transport"
+description = "Tower-compatible HTTP and gRPC transports for Milon RPC"
 version = "0.1.0"
 authors.workspace = true
 edition.workspace = true

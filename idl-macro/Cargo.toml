@@ -1,5 +1,6 @@
 [package]
 name = "milon_idl_macro"
+description = "Procedural macros for generating Rust bindings from Milon IDLs"
 version = "0.1.0"
 authors.workspace = true
 edition.workspace = true

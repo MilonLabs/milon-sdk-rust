@@ -1,5 +1,6 @@
 [package]
 name = "milon_idl_core"
+description = "Runtime types and registries for Milon interface definitions"
 version = "0.1.0"
 authors.workspace = true
 edition.workspace = true

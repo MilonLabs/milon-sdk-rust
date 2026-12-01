@@ -1,5 +1,6 @@
 [package]
 name = "milon_provider"
+description = "High-level Milon RPC and typed application provider APIs"
 version = "0.1.0"
 authors.workspace = true
 edition.workspace = true

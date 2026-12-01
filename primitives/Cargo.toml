@@ -1,5 +1,6 @@
 [package]
 name = "milon_primitives"
+description = "Wire types for Milon transactions, blocks, receipts, and events"
 version = "0.1.0"
 authors.workspace = true
 edition.workspace = true

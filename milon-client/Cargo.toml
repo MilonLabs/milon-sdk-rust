@@ -1,5 +1,6 @@
 [package]
 name = "milon-client"
+description = "Rust SDK for Milon nodes, application bindings, and indexer APIs"
 version = "0.1.0"
 authors.workspace = true
 edition.workspace = true
