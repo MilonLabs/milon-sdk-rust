@@ -8,19 +8,20 @@ This guide is for Rust developers who use Milon RPC, build and sign transactions
 
 ### 1.1 Dependencies
 
-Applications need at least the following crates. Use workspace dependencies within the same Cargo workspace, or use the corresponding versions when consuming the crates from a registry.
+The Milon SDK crates are version `0.1.0` and have `publish = false` in their Cargo manifests. Add these Git dependencies to your application's `Cargo.toml` to use the SDK from GitHub. The `milon_crypto` entry uses the same Git tag as the SDK so both resolve the same key and address types.
 
 ```toml
 [dependencies]
-milon-client = "1"
-milon-crypto = "1"
-milon-idl-core = "1"
-milon-idl-macro = "1"
-milon-local-wallet = "1"
-milon-primitives = "1"
-milon-provider = "1"
-milon-rpc-client = "1"
-milon-transport = "1"
+milon-client = { git = "https://github.com/MilonLabs/milon-sdk-rust.git", tag = "v0.1.0" }
+milon_idl_core = { git = "https://github.com/MilonLabs/milon-sdk-rust.git", tag = "v0.1.0" }
+milon_idl_macro = { git = "https://github.com/MilonLabs/milon-sdk-rust.git", tag = "v0.1.0" }
+milon_local_wallet = { git = "https://github.com/MilonLabs/milon-sdk-rust.git", tag = "v0.1.0" }
+milon_primitives = { git = "https://github.com/MilonLabs/milon-sdk-rust.git", tag = "v0.1.0" }
+milon_provider = { git = "https://github.com/MilonLabs/milon-sdk-rust.git", tag = "v0.1.0" }
+milon_rpc_client = { git = "https://github.com/MilonLabs/milon-sdk-rust.git", tag = "v0.1.0" }
+milon_transport = { git = "https://github.com/MilonLabs/milon-sdk-rust.git", tag = "v0.1.0" }
+milon_crypto = { git = "https://github.com/MilonLabs/milon-crates.git", tag = "v0.1.0" }
+blst = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
@@ -33,10 +34,10 @@ The examples below use this `build_provider` function to build a provider for qu
 
 ```rust
 use milon_client::reliable_transport;
-use milon_provider::{FillProvider, NoTerminal, ProviderBuilder, RecommendedFillers, RootProvider};
+use milon_provider::{FillProvider, NoTerminal, Provider, ProviderBuilder, RecommendedFillers, RootProvider};
 use milon_rpc_client::RpcClient;
 use milon_transport::http::HttpInvokeTransport;
-use std::{error::Error, time::Duration};
+use std::error::Error;
 use url::Url;
 
 pub type AppProvider = FillProvider<RecommendedFillers, NoTerminal, RootProvider>;
@@ -86,12 +87,12 @@ All provider examples below obtain `provider` from `build_provider` and reuse th
 
 gRPC and HTTP use the same `RpcClient` and `Provider` APIs. Their transport setup differs. gRPC uses unary postcard-over-gRPC calls, typically on port `50051`. HTTP sends requests through `HttpInvokeTransport`, typically to the `/milon/v1` endpoint.
 
-Enable the `grpc` feature on both crates to use gRPC.
+To use gRPC, replace these two entries in the dependency list above to enable the `grpc` feature.
 
 ```toml
 [dependencies]
-milon-client = { version = "1", features = ["grpc"] }
-milon-transport = { version = "1", features = ["grpc"] }
+milon-client = { git = "https://github.com/MilonLabs/milon-sdk-rust.git", tag = "v0.1.0", features = ["grpc"] }
+milon_transport = { git = "https://github.com/MilonLabs/milon-sdk-rust.git", tag = "v0.1.0", features = ["grpc"] }
 ```
 
 The following example shows the full gRPC setup. An optional startup health check confirms that the node's versioned gRPC service is serving.
@@ -156,12 +157,12 @@ fn build_grpc_config(endpoint: String) -> Result<GrpcTransportConfig, Box<dyn Er
 }
 ```
 
-To enable TLS, use an `https://` endpoint. You can provide a CA certificate and TLS server name using these environment variables.
+To enable TLS, use an `https://` endpoint. Set `MILON_GRPC_CA_FILE` if you need a custom CA certificate, and set `MILON_GRPC_TLS_DOMAIN` if you need to override the TLS server name.
 
 ```text
-MILON_GRPC_URL=https://node.example.com:50051
+MILON_GRPC_URL=https://dev-api-grpc.milonlabs.com:443
 MILON_GRPC_CA_FILE=/path/to/ca.pem
-MILON_GRPC_TLS_DOMAIN=node.example.com
+MILON_GRPC_TLS_DOMAIN=dev-api-grpc.milonlabs.com
 ```
 
 The following table compares gRPC and HTTP setup.
