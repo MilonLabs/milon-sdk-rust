@@ -74,6 +74,54 @@ fn current_hongbao_idl_decodes_receipt_events_and_resources() {
     }
 }
 
+#[test]
+fn validator_registration_index_decodes_from_persisted_history() {
+    use milon_client::{decode_transaction_history, primitives::AccessValue};
+
+    // Runtime tag and wire layout from the devnet genesis receipt.
+    const REGISTERED_VALIDATORS_TAG: u64 = 4_791_731_291_309_498_411;
+    let validators = [[7_u8; 32], [9_u8; 32]];
+    let access = vec![(
+        [3_u8; 18],
+        None::<()>,
+        (0_u8, REGISTERED_VALIDATORS_TAG, validators.as_slice()),
+    )];
+    let receipt = (
+        [0_u8; 12],
+        [1_u8; 32],
+        1_u8,
+        access,
+        Vec::<()>::new(),
+        None::<u16>,
+        17_u64,
+    );
+    let history = (
+        0_u8,
+        1_u64,
+        None::<u8>,
+        Vec::<()>::new(),
+        Vec::<()>::new(),
+        receipt,
+    );
+    let wire = postcard::to_allocvec(&history).unwrap();
+    let decoded = decode_transaction_history(&wire).unwrap();
+    let AccessValue::Inline(resource) = &decoded.receipt.access[0].last_written else {
+        panic!("expected the inline validator registration index");
+    };
+    assert_eq!(resource.name, "RegisteredValidators");
+    assert_eq!(resource.type_tag, REGISTERED_VALIDATORS_TAG);
+    assert_eq!(
+        resource.token,
+        idl_core::Token::Vec(
+            validators
+                .into_iter()
+                .map(|validator| idl_core::Token::FixedBytes(validator.to_vec()))
+                .collect()
+        )
+    );
+    assert_eq!(decoded.receipt.gas_charged, 17);
+}
+
 fn assert_errors(document: &Value) {
     let Some(errors) = document.get("errors") else {
         return;
