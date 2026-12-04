@@ -9,6 +9,7 @@ mod error;
 mod history;
 pub mod receipt;
 mod signing;
+mod vote;
 mod wire;
 
 pub use error::TxErrorResp;
@@ -21,6 +22,7 @@ pub use receipt::{
     decode_transaction_history_prefix,
 };
 pub use signing::AccountSigMode;
+pub use vote::{VOTE_PROPOSAL_HASH_DOMAIN, vote_proposal_hash};
 
 pub const IX_HASH_DOMAIN: &[u8] = b"milon.ix.v1";
 pub const TX_HASH_DOMAIN: &[u8] = b"milon.tx.v1";

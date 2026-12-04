@@ -38,6 +38,148 @@ fn current_chain_idls_decode_all_instructions_and_errors() {
 }
 
 #[test]
+fn account_vote_wire_matches_chain_vectors() {
+    use milon_client::{
+        account,
+        idl_core::{Method, SigningMode, Token},
+        primitives::{Address, AnySigner, Bitmap64, ChainId},
+    };
+
+    let chain_id = ChainId::new(900_000_001);
+    let owner = Address::from_bytes(&[0x11; 20]).unwrap();
+    let instruction = account::GetAccount { owner }.pack().unwrap();
+    assert_eq!(
+        instruction.as_slice(),
+        hex_bytes("01562b1111111111111111111111111111111111111111")
+    );
+    assert_eq!(
+        instruction.ix_hash(chain_id).as_bytes().as_slice(),
+        hex_bytes("2b5b4de4d702af4e1cce891caea82c262b74b07a5881d13c65f4ba222a0a0ebf")
+    );
+    let proposal = account::VoteProposal {
+        instructions: vec![instruction.into_vec()],
+        auth_bit: Bitmap64::from_raw(1),
+    };
+    let proposal_hash = proposal.proposal_hash(chain_id);
+    assert_eq!(
+        proposal_hash.as_bytes().as_slice(),
+        hex_bytes("f7f7735ff5cdd5ccb82864a4388c4ff272782de034d3b408f9d5495e916a31a2")
+    );
+    let vote_init = account::VoteInit {
+        owner: AnySigner::new(owner),
+        proposal,
+    };
+    let vote = account::Vote {
+        owner: AnySigner::new(owner),
+        proposal_hash,
+    };
+    let get_vote = account::GetVote {
+        owner,
+        proposal_hash,
+    };
+    assert_eq!(
+        account::VoteInit::SIGNING_MODE,
+        SigningMode::InstructionsOnly
+    );
+    let vote_init_wire = "01b5ce1111111111111111111111111111111111111111011701562b111111111111111111111111111111111111111101";
+    for (packed, expected) in [
+        (vote_init.pack().unwrap(), vote_init_wire),
+        (
+            vote.pack().unwrap(),
+            "01565f1111111111111111111111111111111111111111f7f7735ff5cdd5ccb82864a4388c4ff272782de034d3b408f9d5495e916a31a2",
+        ),
+        (
+            get_vote.pack().unwrap(),
+            "01abcb1111111111111111111111111111111111111111f7f7735ff5cdd5ccb82864a4388c4ff272782de034d3b408f9d5495e916a31a2",
+        ),
+    ] {
+        assert_eq!(packed.as_slice(), hex_bytes(expected));
+    }
+
+    let decoded = decode_instruction(hex_bytes(vote_init_wire)).unwrap();
+    let Token::Struct { fields, .. } = decoded.token else {
+        panic!("expected VoteInit fields")
+    };
+    assert_eq!(fields.iter().map(|field| field.name).collect::<Vec<_>>(), [
+        "owner", "proposal"
+    ]);
+    let Token::Struct { fields, .. } = &fields[1].value else {
+        panic!("expected VoteProposal fields")
+    };
+    assert_eq!(fields[1].name, "auth_bit");
+    assert_eq!(fields[1].value, Token::Bitmap64(Bitmap64::from_raw(1)));
+}
+
+#[test]
+fn account_vote_executed_decodes_from_a_persisted_receipt() {
+    use milon_client::{
+        account::events::VoteExecuted,
+        decode_transaction_history,
+        idl_core::Token,
+        primitives::{Address, B256},
+    };
+
+    const TYPE_TAG: u64 = 11_399_923_413_773_417_331;
+    let body = hex_bytes(concat!(
+        "f7f7735ff5cdd5ccb82864a4388c4ff272782de034d3b408f9d5495e916a31a2",
+        "2222222222222222222222222222222222222222222222222222222222222222",
+        "1111111111111111111111111111111111111111",
+    ));
+    let event = VoteExecuted {
+        proposal_hash: B256::new(body[..32].try_into().unwrap()),
+        proposal_tx_hash: B256::new([0x22; 32]),
+        owner: Address::from_bytes(&[0x11; 20]).unwrap(),
+    };
+    assert_eq!(VoteExecuted::TYPE_TAG, TYPE_TAG);
+    assert_eq!(postcard::to_allocvec(&event).unwrap(), body);
+
+    let mut wire = postcard::to_allocvec(&(
+        0_u8,
+        1_u64,
+        None::<u8>,
+        0_u8,
+        0_u8,
+        [0_u8; 12],
+        [0x33_u8; 32],
+        1_u8,
+        0_u8,
+        1_u8,
+        TYPE_TAG,
+    ))
+    .unwrap();
+    wire.extend_from_slice(&body);
+    wire.extend(postcard::to_allocvec(&(None::<u16>, 17_u64)).unwrap());
+    let receipt = decode_transaction_history(&wire).unwrap().receipt;
+    assert_eq!(receipt.tx_hash, B256::new([0x33; 32]));
+    let [decoded] = receipt.events.as_slice() else {
+        panic!("expected one event")
+    };
+    assert_eq!(decoded.app_name, "account");
+    assert_eq!(decoded.event_name, "VoteExecuted");
+    assert_eq!(decoded.type_tag, TYPE_TAG);
+    let Token::Struct { fields, .. } = &decoded.token else {
+        panic!("expected event fields")
+    };
+    assert_eq!(fields.iter().map(|field| field.name).collect::<Vec<_>>(), [
+        "proposal_hash",
+        "proposal_tx_hash",
+        "owner"
+    ]);
+    assert_eq!(fields[1].value, Token::FixedBytes(vec![0x22; 32]));
+    assert_eq!(receipt.error, None);
+    for code in [275, 278, 280, 281] {
+        assert_eq!(get_app_err(code).unwrap().name, "UnknownAppError");
+    }
+}
+
+fn hex_bytes(hex: &str) -> Vec<u8> {
+    (0..hex.len())
+        .step_by(2)
+        .map(|offset| u8::from_str_radix(&hex[offset..offset + 2], 16).unwrap())
+        .collect()
+}
+
+#[test]
 fn current_hongbao_idl_decodes_receipt_events_and_resources() {
     let chain = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Milon/app/idl/hongbao.idl.json");
     let document: Value = serde_json::from_slice(&fs::read(chain).unwrap()).unwrap();

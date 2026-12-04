@@ -40,6 +40,18 @@ impl From<account::SignerIdentity> for primitives::SignerIdentity {
     }
 }
 
+impl account::VoteProposal {
+    /// Computes the on-chain proposal hash from the original packed instructions and authorization.
+    pub fn proposal_hash(&self, chain_id: primitives::ChainId) -> primitives::TxHash {
+        let ix_hashes: Vec<_> = self
+            .instructions
+            .iter()
+            .map(|wire| primitives::PackedInstruction::hash_wire(wire, chain_id))
+            .collect();
+        primitives::vote_proposal_hash(self.auth_bit, &ix_hashes)
+    }
+}
+
 /// Decode an instruction for an official Milon application.
 ///
 /// Official decoders are dispatched directly from the SDK-owned IDL modules,

@@ -99,23 +99,14 @@ where
         .await
     }
 
-    pub async fn vote_init(
-        &self,
-        intent_hash: B256,
-        proposal: account::VoteProposal,
-    ) -> ClientResult<TxHash> {
+    pub async fn vote_init(&self, proposal: account::VoteProposal) -> ClientResult<TxHash> {
         let owner = AnySigner::new(self.wallet.default_account());
-        self.submit(account::VoteInit {
-            owner,
-            intent_hash,
-            proposal,
-        })
-        .await
+        self.submit(account::VoteInit { owner, proposal }).await
     }
 
-    pub async fn vote(&self, intent_hash: B256) -> ClientResult<TxHash> {
+    pub async fn vote(&self, proposal_hash: B256) -> ClientResult<TxHash> {
         let owner = AnySigner::new(self.wallet.default_account());
-        self.submit(account::Vote { owner, intent_hash }).await
+        self.submit(account::Vote { owner, proposal_hash }).await
     }
 
     pub async fn account(&self) -> ClientResult<account::Account> {
@@ -142,9 +133,9 @@ where
         .await
     }
 
-    pub async fn vote_info(&self, intent_hash: B256) -> ClientResult<AccountVoteInfo> {
+    pub async fn vote_info(&self, proposal_hash: B256) -> ClientResult<AccountVoteInfo> {
         let owner = self.wallet.default_account();
-        self.view(account::GetVote { owner, intent_hash }).await
+        self.view(account::GetVote { owner, proposal_hash }).await
     }
 
     pub async fn list_active_votes(&self) -> ClientResult<Vec<AccountVoteInfo>> {

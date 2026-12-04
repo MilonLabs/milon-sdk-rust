@@ -13,3 +13,8 @@ Initial public SDK source for version `0.1.0`.
 - HTTP and optional gRPC access to Milon nodes, with provider APIs for queries, simulation, and submission.
 - Local wallet signing, mnemonic-based derivation, and multisignature transaction support.
 - Typed access to supported indexer endpoints through the SDK facade.
+
+### Changed
+
+- Updated Account voting to the chain's `12401fda` contract. First votes take a proposal and return its submission transaction hash. Use `VoteProposal::proposal_hash` for subsequent votes and lookups.
+- Vote metadata now exposes `proposal_hash` and `proposal_tx_hash`. The SDK also decodes `VoteExecuted` from execution receipts.

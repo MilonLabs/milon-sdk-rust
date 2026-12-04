@@ -1,20 +1,32 @@
 //! Verifies the SDK registry delegates resource decoding to `idl!` output.
 
-use milon_client::idl_core::B256;
+use milon_client::idl_core::{B256, Token};
 
 #[test]
 fn official_resource_decoder_uses_generated_resource_name() {
-    let vote = milon_client::account::VoteMeta {
-        intent_hash: B256::new([1; 32]),
-        expires_at_ms: 42,
-        source_tx_hash: B256::new([2; 32]),
-    };
-    let encoded = postcard::to_allocvec(&vote).expect("encode vote slot");
+    const VOTE_SLOT_TYPE_TAG: u64 = 17_310_772_253_093_986_646;
+    let proposal_hash = B256::new([1; 32]);
+    let proposal_tx_hash = B256::new([2; 32]);
+    let encoded = postcard::to_allocvec(&(proposal_hash, 42_u64, proposal_tx_hash))
+        .expect("encode vote slot");
+    let vote: milon_client::account::VoteMeta =
+        postcard::from_bytes(&encoded).expect("decode typed vote metadata");
+    assert_eq!(vote.proposal_hash, proposal_hash);
+    assert_eq!(vote.expires_at_ms, 42);
+    assert_eq!(vote.proposal_tx_hash, proposal_tx_hash);
 
-    let decoded = milon_client::decode_resource(2370275984328722986, encoded)
+    let decoded = milon_client::decode_resource(VOTE_SLOT_TYPE_TAG, encoded)
         .expect("decode account vote slot resource");
 
     assert_eq!(decoded.name, "VoteSlot");
+    let Token::Struct { fields, .. } = decoded.token else {
+        panic!("expected vote metadata fields");
+    };
+    assert_eq!(fields.iter().map(|field| field.name).collect::<Vec<_>>(), [
+        "proposal_hash",
+        "expires_at_ms",
+        "proposal_tx_hash"
+    ]);
 }
 
 #[test]

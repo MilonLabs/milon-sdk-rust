@@ -47,9 +47,14 @@ impl PackedInstruction {
 
     /// IxHash = Blake3(MILON_ROOT || IX_HASH_DOMAIN || chain_id || wire).
     pub fn ix_hash(&self, chain_id: ChainId) -> TxHash {
+        Self::hash_wire(self.as_slice(), chain_id)
+    }
+
+    /// Computes the instruction hash directly from borrowed packed wire bytes.
+    pub fn hash_wire(wire: &[u8], chain_id: ChainId) -> TxHash {
         let mut hasher = hash32_hasher(IX_HASH_DOMAIN);
         hasher.update(&chain_id.to_be_bytes());
-        hasher.update(self.as_slice());
+        hasher.update(wire);
         TxHash::from(*hasher.finalize().as_bytes())
     }
 }

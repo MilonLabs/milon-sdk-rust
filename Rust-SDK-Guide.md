@@ -797,87 +797,50 @@ The public key order in `create_multisig` determines the signer slot indices. `a
 
 Use asynchronous on-chain multisig when signers run in separate processes and their private keys cannot be accessed together.
 
-1. Generate a unique proposal instruction and intent hash.
-2. Have the owner or relayer create an on-chain vote with `vote_init`.
-3. Each signer calls `vote` using a `LocalWallet` that contains only their slot.
-4. Poll `get_vote` until `ready == true`.
-5. The relayer calls `send_voted_transaction` with the original proposal, payer, and signing plan.
-
-The example below shows the core flow. Share exactly the same proposal with all signers, preserving its stamp and instructions.
+1. Pack the instructions and select the ones that require vote authorization using `VoteProposal.auth_bit`.
+2. Compute `proposal_hash` using the node's chain ID, then submit the proposal with `vote_init(proposal)`.
+3. Check the first-vote receipt for success. Save the owner, proposal hash, and first-vote transaction hash together.
+4. Have each additional signer call `vote(proposal_hash)` with a wallet for their own slot. Poll `get_vote` and check that its `proposal_tx_hash` still identifies the same registration.
+5. Submit the original packed instructions with `send_voted_transaction` and check the execution receipt.
 
 ```rust
 use milon_client::{AccountProviderExt, WalletFiller, account::VoteProposal};
-use milon_crypto::{hash32_hasher, Address};
-use milon_idl_core::{Method, WriteMethod};
-use milon_local_wallet::{LocalWallet, MultisigSlot};
-use milon_primitives::{AccountAuthorization, B256, ChainId, SigningPlan, TransactionRequest};
+use milon_primitives::Bitmap64;
 use milon_provider::Provider;
 
-fn intent_hash(proposal: &milon_primitives::PackedInstruction) -> B256 {
-    let instruction_hash = proposal.ix_hash(ChainId::new(900_000_001));
-    let mut hasher = hash32_hasher(b"milon.ix-auth.batch.v1");
-    hasher.update(instruction_hash.as_ref());
-    hasher.update(instruction_hash.as_ref());
-    B256::new(*hasher.finalize().as_bytes())
-}
+// The first-vote wallet is bound to the multisig owner and the first signer's slot.
+let proposal = VoteProposal {
+    instructions: vec![proposal_instruction.as_slice().to_vec()],
+    auth_bit: Bitmap64::from_raw(1),
+};
+let proposal_hash = proposal.proposal_hash(provider.chain_id().await?);
+let first_voter = provider.with_wallet_filler(WalletFiller::new(first_vote_wallet));
+let proposal_tx_hash = first_voter.vote_init(proposal).await?;
 
-async fn initialize_vote(
-    provider: &impl AccountProviderExt,
-    owner: Address,
-    proposal: VoteProposal,
-    wallet: LocalWallet,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let signed_provider = provider.with_wallet_filler(WalletFiller::new(wallet));
-    signed_provider
-        .vote_init(proposal.intent_hash, proposal.proposal.clone())
-        .await?;
-    println!("vote initialized for {owner}: {}", proposal.intent_hash);
-    Ok(())
-}
-
-async fn cast_vote(
-    provider: &impl AccountProviderExt,
-    owner: Address,
-    intent: B256,
-    wallet: LocalWallet,
-) -> Result<bool, Box<dyn std::error::Error>> {
-    let signed_provider = provider.with_wallet_filler(WalletFiller::new(wallet));
-    signed_provider.vote(intent).await?;
-    Ok(signed_provider.get_vote(owner, intent).await?.2)
-}
+let additional_voter = provider.with_wallet_filler(WalletFiller::new(vote_wallet));
+additional_voter.vote(proposal_hash).await?;
+let (meta, signer_bitmap, ready) = provider.get_vote(owner, proposal_hash).await?;
 ```
 
-When constructing a `VoteProposal`, share the same packed proposal and intent hash with all participants. Each voting wallet only needs the `MultisigSlot` for its local signer.
+Each voting wallet needs the `MultisigSlot` for its own signer. The `ready` flag reports whether the accumulated vote weight meets the threshold. The relayer can pay for execution with a wallet that has the vote owner registered as a multisig account.
 
 ```rust
-let vote_wallet = LocalWallet::new_multisig(
-    owner,
-    vec![MultisigSlot::with_weight(slot_index, slot_weight, slot_signer)],
-    slot_weight,
-)?;
+use milon_primitives::{AccountAuthorization, SigningPlan};
+use milon_provider::TransactionRequest;
 
-let ready = cast_vote(&provider, owner, intent_hash, vote_wallet).await?;
-```
-
-Once the vote's ready flag is true, the relayer submits the original proposal. The relayer can sign as the payer without holding the voting signers' keys.
-
-```rust
-let relayer_wallet = LocalWallet::new(relayer_signer);
-let relayer_provider = provider
-    .with_wallet_filler(WalletFiller::new(relayer_wallet));
-
+let relayer_provider = provider.with_wallet_filler(WalletFiller::new(relayer_wallet));
+let plan = SigningPlan::new(relayer)
+    .authorize(AccountAuthorization::new(owner, vec![0]))
+    .authorize(AccountAuthorization::new(relayer, Vec::new()).with_payer());
 let request = TransactionRequest::new(vec![proposal_instruction])?
     .with_payer(relayer)
-    .with_signing_plan(
-        SigningPlan::new(relayer)
-            .authorize(AccountAuthorization::new(relayer, vec![0]).with_payer()),
-    );
-
-let tx_hash = relayer_provider.send_voted_transaction(request).await?;
-println!("voted transaction: {tx_hash}");
+    .with_signing_plan(plan);
+let execution_tx_hash = relayer_provider.send_voted_transaction(request).await?;
 ```
 
-Off-chain multisig collects all signatures in a single `LocalWallet::sign_transaction` call. Asynchronous on-chain multisig collects them across vote transactions, and the relayer submits the voted proposal. Use these flows separately and preserve the instruction bytes and intent hash once on-chain voting has completed.
+Look up the successful execution receipt by `execution_tx_hash` and match the Account App's `VoteExecuted` event by owner, proposal hash, and first-vote transaction hash. One first-vote transaction can contain several proposals. Registering the same content again can reuse the proposal hash while creating a different `proposal_tx_hash`. Use `get_vote_proposal` to recover the original instructions for the current registration.
+
+Rebuild and re-sign any pending first-vote transaction constructed with the previous `VoteInit` layout.
 
 ## 12. Error Handling and Checklist
 

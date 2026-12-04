@@ -30,8 +30,8 @@ pub use transaction::{
     MAX_IX_COUNT, Receipt, ResponseDecodeResult, ResponseDecoder, SignerRequirement,
     SimulationReceipt, TX_AUTH_DOMAIN, TX_HASH_DOMAIN, Transaction, TransactionHistory,
     TransactionReceipt, TxErrorResp, TxFailure, TxHistory, TxHistoryView, TxReceipt, TxReceiptView,
-    TxSignature, decode_simulate_transaction_response, decode_transaction_history,
-    decode_transaction_history_prefix,
+    TxSignature, VOTE_PROPOSAL_HASH_DOMAIN, decode_simulate_transaction_response,
+    decode_transaction_history, decode_transaction_history_prefix, vote_proposal_hash,
 };
 
 pub type TxHash = B256;

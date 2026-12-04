@@ -11,7 +11,7 @@ use std::future::Future;
 
 /// Account data together with `(identity, index, weight)` signer entries.
 pub type AccountSignerList = (account::Account, Vec<(account::SignerIdentity, u8, u8)>);
-/// Vote metadata, the signer authorization bitmap, and whether the vote is complete.
+/// Vote metadata, the signer bitmap, and whether the accumulated weight meets the threshold.
 pub type AccountVoteInfo = (account::VoteMeta, Bitmap64, bool);
 
 /// Adds account and multisignature operations to a provider.
@@ -166,10 +166,9 @@ pub trait AccountProviderExt: MethodProvider {
         }
     }
 
-    /// Starts a vote for an intent on a multisignature account.
+    /// Submits the first vote for a proposal and returns the submission transaction hash.
     fn vote_init<'a>(
         &'a self,
-        intent_hash: B256,
         proposal: account::VoteProposal,
     ) -> impl Future<Output = ClientResult<TxHash>> + Send + 'a
     where
@@ -177,27 +176,26 @@ pub trait AccountProviderExt: MethodProvider {
     {
         let owner = AnySigner::new(self.wallet().default_account());
         async move {
-            self.send_wallet_method(account::VoteInit {
-                owner,
-                intent_hash,
-                proposal,
-            })
-            .await
+            self.send_wallet_method(account::VoteInit { owner, proposal })
+                .await
         }
     }
 
-    /// Casts the wallet owner's vote for an intent.
+    /// Casts the wallet owner's vote for a proposal.
     fn vote<'a>(
         &'a self,
-        intent_hash: B256,
+        proposal_hash: B256,
     ) -> impl Future<Output = ClientResult<TxHash>> + Send + 'a
     where
         Self: Sized + crate::providers::WalletEnabledProvider,
     {
         let owner = AnySigner::new(self.wallet().default_account());
         async move {
-            self.send_wallet_method(account::Vote { owner, intent_hash })
-                .await
+            self.send_wallet_method(account::Vote {
+                owner,
+                proposal_hash,
+            })
+            .await
         }
     }
 
@@ -267,22 +265,25 @@ pub trait AccountProviderExt: MethodProvider {
         }
     }
 
-    /// Loads vote information for an intent hash.
+    /// Loads vote information for a proposal hash.
     fn get_vote<'a>(
         &'a self,
         owner: Address,
-        intent_hash: B256,
+        proposal_hash: B256,
     ) -> impl Future<Output = ClientResult<AccountVoteInfo>> + Send + 'a
     where
         Self: Sized,
     {
         async move {
-            self.call_view(account::GetVote { owner, intent_hash })
-                .await
+            self.call_view(account::GetVote {
+                owner,
+                proposal_hash,
+            })
+            .await
         }
     }
 
-    /// Lists active votes for an account.
+    /// Lists votes that are active at the node's committed snapshot time.
     fn list_active_votes<'a>(
         &'a self,
         owner: Address,
@@ -293,31 +294,34 @@ pub trait AccountProviderExt: MethodProvider {
         async move { self.call_view(account::ListActiveVotes { owner }).await }
     }
 
+    /// Loads the original proposal from the first-vote transaction of the current registration.
     fn get_vote_proposal<'a>(
         &'a self,
         owner: Address,
-        intent_hash: B256,
+        proposal_hash: B256,
     ) -> impl Future<Output = ClientResult<account::VoteProposal>> + Send + 'a
     where
         Self: Sized,
     {
         async move {
-            let info = self.get_vote(owner, intent_hash).await?;
-            let tx_hash = info.0.source_tx_hash;
+            let (meta, ..) = self.get_vote(owner, proposal_hash).await?;
+            let tx_hash = meta.proposal_tx_hash;
             let tx_res = self.get_transaction_by_hash(tx_hash).await?;
             let history = decode_transaction_history_metadata(&tx_res)?;
+            let chain_id = self.chain_id().await?;
 
             for instruction in history.instructions {
                 let Ok(account::Method::VoteInit {
-                    intent_hash: decoded_intent_hash,
+                    owner: vote_owner,
                     proposal,
-                    ..
                 }) = account::decode_instruction(instruction.as_slice())
                 else {
                     continue;
                 };
 
-                if decoded_intent_hash == intent_hash {
+                if *vote_owner.address() == owner
+                    && proposal.proposal_hash(chain_id) == proposal_hash
+                {
                     return Ok(proposal);
                 }
             }

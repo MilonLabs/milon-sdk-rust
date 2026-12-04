@@ -1,5 +1,3 @@
-use bytes::Bytes;
-use futures_util::future::Ready;
 use milon_client::{
     AccountProviderExt, AccountResolver, MethodProvider, MilonProviderBuilderExt, WalletFiller,
     account,
@@ -11,29 +9,18 @@ use milon_local_wallet::{
     SigningPlan,
 };
 use milon_primitives::{
-    AccountSignature, AnySigner, B256, Bitmap64, ChainHead, ChainId, PackedInstruction,
-    Signer as ChainSigner, SignerIdentity, Transaction, TxHash,
+    AccountSignature, AnySigner, B256, Bitmap64, ChainId, Signer as ChainSigner, TxHash,
 };
 use milon_provider::{ProviderBuilder, ProviderError, TerminalTxFiller, TransactionRequest};
 use milon_rpc_client::RpcClient;
-use milon_rpc_types::{ApiFailure, Method, Status};
-use milon_transport::{RequestPacket, ResponsePacket, TransportError};
 use std::{
     collections::BTreeMap,
     future::Future,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicUsize, Ordering},
-    },
-    task::{Context, Poll},
+    sync::{Arc, Mutex, atomic::Ordering},
 };
-use tower::Service;
-
-#[derive(Clone, Default)]
-struct AccountTransport {
-    chain_head_calls: Arc<AtomicUsize>,
-    submitted: Arc<Mutex<Vec<Transaction>>>,
-}
+#[path = "account_provider/transport.rs"]
+mod transport;
+use transport::{AccountTransport, CHAIN_ID, PROPOSAL_TX_HASH, proposal};
 
 #[derive(Clone, Debug, Default)]
 struct RecordingAccountResolver {
@@ -61,117 +48,6 @@ impl AccountResolver for RecordingAccountResolver {
     }
 }
 
-impl Service<RequestPacket> for AccountTransport {
-    type Error = TransportError;
-    type Future = Ready<Result<ResponsePacket, TransportError>>;
-    type Response = ResponsePacket;
-
-    fn poll_ready(&mut self, _cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
-        Poll::Ready(Ok(()))
-    }
-
-    fn call(&mut self, request: RequestPacket) -> Self::Future {
-        let bytes = match request.method {
-            Method::ChainHead => {
-                self.chain_head_calls.fetch_add(1, Ordering::SeqCst);
-                let chain_head = ChainHead {
-                    chain_id: ChainId::new(900_000_001),
-                    block_height: 8,
-                    block_hash: TxHash::new([7; 32]),
-                    timestamp_msecs: 456,
-                    genesis_hash: [9; 32].into(),
-                };
-                postcard::to_allocvec(&chain_head).expect("encode chain head")
-            },
-            Method::SubmitTx => {
-                let transaction: Transaction =
-                    postcard::from_bytes(&request.body).expect("decode transaction");
-                self.submitted
-                    .lock()
-                    .expect("submitted transaction lock")
-                    .push(transaction);
-                [9_u8; 32].to_vec()
-            },
-            Method::GetTxByHash => transaction_history_response(),
-            Method::View => {
-                let instruction = postcard::from_bytes(&request.body).expect("decode view");
-                view_payload(&instruction)
-            },
-            Method::BatchView => view_response(&request.body),
-            other => panic!("unexpected method: {other:?}"),
-        };
-        futures_util::future::ready(Ok(ResponsePacket::new(
-            request.request_id,
-            Status::Ok,
-            Bytes::from(bytes),
-            None,
-        )))
-    }
-}
-
-fn view_payload(instruction: &PackedInstruction) -> Vec<u8> {
-    match discriminator(instruction) {
-        11094 => postcard::to_allocvec(&account::Account {
-            bitmap: Bitmap64::from_raw(3),
-            weight: 2,
-            threshold: 1,
-            last_modified_block: 0,
-        })
-        .expect("encode account"),
-        24766 => postcard::to_allocvec(&(
-            account::Account {
-                bitmap: Bitmap64::from_raw((1 << 0) | (1 << 3)),
-                weight: 3,
-                threshold: 2,
-                last_modified_block: 0,
-            },
-            vec![
-                (SignerIdentity::from(public_key([7; 32])), 0_u8, 2_u8),
-                (
-                    SignerIdentity::Keyless {
-                        address_seed: [7; 32],
-                    },
-                    3,
-                    1,
-                ),
-            ],
-        ))
-        .expect("encode signer list"),
-        27426 => postcard::to_allocvec(&vec![SignerIdentity::Keyless {
-            address_seed: [7; 32],
-        }])
-        .expect("encode resolved"),
-        52139 => postcard::to_allocvec(&(vote_meta([4; 32]), Bitmap64::from_raw(1), true))
-            .expect("encode vote"),
-        46107 => postcard::to_allocvec(&vec![(vote_meta([5; 32]), Bitmap64::from_raw(2), false)])
-            .expect("encode active votes"),
-        other => panic!("unexpected view discriminator: {other}"),
-    }
-}
-
-fn view_response(body: &[u8]) -> Vec<u8> {
-    let instructions: Vec<PackedInstruction> = postcard::from_bytes(body).expect("decode view");
-    let results: Vec<Result<Vec<u8>, ApiFailure>> = if instructions.len() > 1 {
-        (0..instructions.len())
-            .map(|_| {
-                Err(ApiFailure {
-                    code: Some(256),
-                    message: "account not found".to_owned(),
-                    data: None,
-                })
-            })
-            .collect()
-    } else {
-        vec![Ok(view_payload(&instructions[0]))]
-    };
-    postcard::to_allocvec(&results).expect("encode view response")
-}
-
-fn discriminator(instruction: &PackedInstruction) -> u16 {
-    let wire = instruction.as_slice();
-    u16::from_le_bytes([wire[1], wire[2]])
-}
-
 fn wallet() -> (LocalWallet, PublicKey) {
     let secret_key = SecretKey::from_bytes(&[7; 32]).expect("fixed signer");
     let signer =
@@ -191,49 +67,6 @@ fn public_key(seed: [u8; 32]) -> PublicKey {
         .expect("signer")
         .public_key()
         .to_owned()
-}
-
-fn transaction_history_response() -> Vec<u8> {
-    let owner = Address::default();
-    let proposal = account::VoteProposal {
-        instructions: vec![vec![1, 2, 3]],
-        auth_bit: Bitmap64::from_raw(1),
-    };
-    let instruction = account::VoteInit {
-        owner: AnySigner::new(owner),
-        intent_hash: B256::new([4; 32]),
-        proposal: proposal.clone(),
-    }
-    .pack()
-    .expect("pack vote init");
-
-    let mut response = Vec::new();
-    for value in [
-        postcard::to_allocvec(&0_u8).expect("encode history type"),
-        postcard::to_allocvec(&0_u64).expect("encode stamp"),
-        postcard::to_allocvec(&Option::<u8>::None).expect("encode payer"),
-        postcard::to_allocvec(&Vec::<milon_primitives::TxSignature>::new())
-            .expect("encode signatures"),
-        postcard::to_allocvec(&vec![instruction]).expect("encode instructions"),
-        postcard::to_allocvec(&[0_u8; 12]).expect("encode tx id"),
-        postcard::to_allocvec(&B256::new([6; 32])).expect("encode tx hash"),
-        postcard::to_allocvec(&0_u8).expect("encode state"),
-        postcard::to_allocvec(&Vec::<()>::new()).expect("encode access"),
-        postcard::to_allocvec(&Vec::<()>::new()).expect("encode events"),
-        postcard::to_allocvec(&Option::<u16>::None).expect("encode error"),
-        postcard::to_allocvec(&0_u64).expect("encode gas"),
-    ] {
-        response.extend(value);
-    }
-    response
-}
-
-fn vote_meta(intent_hash: [u8; 32]) -> account::VoteMeta {
-    account::VoteMeta {
-        intent_hash: B256::new(intent_hash),
-        expires_at_ms: 1_700_000_000,
-        source_tx_hash: B256::new([6; 32]),
-    }
 }
 
 #[tokio::test]
@@ -352,34 +185,39 @@ async fn wallet_enabled_account_methods_sign_instruction_with_every_registered_s
 // }
 
 #[tokio::test]
-async fn get_vote_proposal_decodes_vote_init_from_source_transaction() {
-    let transport = AccountTransport::default();
-    let client = RpcClient::builder().transport(transport, false);
+async fn get_vote_proposal_selects_the_hash_from_a_shared_first_vote_transaction() {
+    let client = RpcClient::builder().transport(AccountTransport::default(), false);
     let provider = ProviderBuilder::new().connect_client(client);
+    let owner = Address::default();
+    let expected = proposal(3);
+    let proposal_hash = expected.proposal_hash(CHAIN_ID);
 
-    let proposal = provider
-        .get_vote_proposal(Address::default(), B256::new([4; 32]))
+    let (meta, ..) = provider.get_vote(owner, proposal_hash).await.expect("vote");
+    assert_eq!(meta.proposal_hash, proposal_hash);
+    assert_eq!(meta.proposal_tx_hash, PROPOSAL_TX_HASH);
+    let decoded = provider
+        .get_vote_proposal(owner, proposal_hash)
         .await
         .expect("vote proposal");
-
-    assert_eq!(proposal.instructions, vec![vec![1, 2, 3]]);
-    assert_eq!(proposal.auth_bit, Bitmap64::from_raw(1));
+    assert_eq!(decoded.instructions, expected.instructions);
+    assert_eq!(decoded.auth_bit, expected.auth_bit);
 }
 
 #[tokio::test]
-async fn get_vote_proposal_rejects_source_transaction_without_matching_intent() {
-    let transport = AccountTransport::default();
-    let client = RpcClient::builder().transport(transport, false);
+async fn get_vote_proposal_rejects_a_hash_registered_for_another_owner() {
+    let client = RpcClient::builder().transport(AccountTransport::default(), false);
     let provider = ProviderBuilder::new().connect_client(client);
+    let proposal_hash = proposal(4).proposal_hash(CHAIN_ID);
 
     let error = provider
-        .get_vote_proposal(Address::default(), B256::new([5; 32]))
+        .get_vote_proposal(Address::default(), proposal_hash)
         .await
-        .expect_err("missing vote proposal should fail");
+        .expect_err("proposal belongs to another owner");
 
     assert!(matches!(
         error,
-        milon_client::AppProviderError::VoteProposalNotFound { .. }
+        milon_client::AppProviderError::VoteProposalNotFound { tx_hash }
+            if tx_hash == PROPOSAL_TX_HASH
     ));
 }
 
@@ -414,10 +252,7 @@ async fn multisig_and_vote_writes_submit_generated_account_instructions() {
         .await
         .expect("submit create multisig");
     provider
-        .vote_init(B256::new([4; 32]), account::VoteProposal {
-            instructions: vec![vec![1, 2, 3]],
-            auth_bit: Bitmap64::from_raw(1),
-        })
+        .vote_init(proposal(3))
         .await
         .expect("submit vote init");
 
@@ -431,7 +266,13 @@ async fn multisig_and_vote_writes_submit_generated_account_instructions() {
     }
     .pack()
     .expect("pack create multisig")]);
-    assert_eq!(discriminator(&submitted[1].instructions()[0]), 52917);
+    let expected = account::VoteInit {
+        owner: AnySigner::new(*owner.address()),
+        proposal: proposal(3),
+    }
+    .pack()
+    .expect("pack expected vote init");
+    assert_eq!(submitted[1].instructions(), &[expected]);
 }
 
 #[tokio::test]
@@ -468,7 +309,7 @@ async fn any_signer_method_rejects_an_explicit_payer() {
     let provider = ProviderBuilder::new().connect_client(client);
     let request = TransactionRequest::from_method(account::Vote {
         owner: AnySigner::new(owner),
-        intent_hash: B256::new([4; 32]),
+        proposal_hash: B256::new([4; 32]),
     })
     .expect("create AnySigner request")
     .with_chain_id(ChainId::new(900_000_001))
@@ -510,7 +351,7 @@ async fn instruction_only_explicit_plan_retains_all_authorizations() {
         .authorize(AccountAuthorization::new(owner, vec![0]).with_payer());
     let request = TransactionRequest::from_method(account::Vote {
         owner: AnySigner::new(owner),
-        intent_hash: B256::new([4; 32]),
+        proposal_hash: B256::new([4; 32]),
     })
     .expect("create AnySigner request")
     .with_chain_id(ChainId::new(900_000_001))
