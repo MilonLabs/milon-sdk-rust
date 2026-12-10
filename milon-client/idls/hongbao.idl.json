@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "app_id": 13,
+    "app_id": 8,
     "name": "hongbao",
     "description": "Milon hongbao app IDL"
   },
@@ -9,8 +9,8 @@
       "args": [
         {
           "name": "claimant",
-          "role": "signer",
-          "type": "Signer"
+          "role": "any_signer",
+          "type": "AnySigner"
         },
         {
           "name": "hongbao_id",
@@ -18,7 +18,7 @@
           "type": "Address"
         }
       ],
-      "discriminator": 19220,
+      "discriminator": 19390,
       "handler": "claim_hongbao",
       "kind": "entry",
       "name": "ClaimHongbao",
@@ -57,7 +57,7 @@
           "type": "option<String>"
         }
       ],
-      "discriminator": 40201,
+      "discriminator": 18087,
       "handler": "create_equal_hongbao",
       "kind": "entry",
       "name": "CreateEqualHongbao"
@@ -95,7 +95,7 @@
           "type": "option<String>"
         }
       ],
-      "discriminator": 64569,
+      "discriminator": 58535,
       "handler": "create_lucky_hongbao",
       "kind": "entry",
       "name": "CreateLuckyHongbao"
@@ -143,7 +143,7 @@
           "type": "option<String>"
         }
       ],
-      "discriminator": 61056,
+      "discriminator": 58422,
       "handler": "create_credential_hongbao",
       "kind": "entry",
       "name": "CreateCredentialHongbao"
@@ -196,7 +196,7 @@
           "type": "option<String>"
         }
       ],
-      "discriminator": 170,
+      "discriminator": 7544,
       "handler": "create_sft_hongbao",
       "kind": "entry",
       "name": "CreateSftHongbao"
@@ -209,7 +209,7 @@
           "type": "Address"
         }
       ],
-      "discriminator": 64574,
+      "discriminator": 7348,
       "handler": "schedule_hongbao_refund",
       "kind": "entry",
       "name": "ScheduleHongbaoRefund"
@@ -222,7 +222,7 @@
           "type": "Address"
         }
       ],
-      "discriminator": 20488,
+      "discriminator": 48002,
       "handler": "run_hongbao_refund",
       "kind": "entry",
       "name": "RunHongbaoRefund",
@@ -236,7 +236,7 @@
           "type": "Address"
         }
       ],
-      "discriminator": 58810,
+      "discriminator": 34188,
       "handler": "run_hongbao_cleanup",
       "kind": "entry",
       "name": "RunHongbaoCleanup",
@@ -250,7 +250,7 @@
           "type": "Address"
         }
       ],
-      "discriminator": 50468,
+      "discriminator": 27610,
       "handler": "refund_hongbao",
       "kind": "entry",
       "name": "RefundHongbao"
@@ -263,7 +263,7 @@
           "type": "Address"
         }
       ],
-      "discriminator": 35951,
+      "discriminator": 6673,
       "handler": "hongbao_message",
       "kind": "view",
       "name": "HongbaoMessage",
@@ -279,7 +279,7 @@
           "type": "Address"
         }
       ],
-      "discriminator": 644,
+      "discriminator": 49362,
       "handler": "hongbao_info",
       "kind": "view",
       "name": "HongbaoInfo",
@@ -295,7 +295,7 @@
           "type": "Address"
         }
       ],
-      "discriminator": 4715,
+      "discriminator": 23341,
       "handler": "hongbao_settlement",
       "kind": "view",
       "name": "HongbaoSettlement",
@@ -316,7 +316,7 @@
           "type": "Address"
         }
       ],
-      "discriminator": 63201,
+      "discriminator": 39103,
       "handler": "can_claim_hongbao",
       "kind": "view",
       "name": "CanClaimHongbao",
@@ -730,74 +730,74 @@
   ],
   "errors": [
     {
-      "code": 3328,
+      "code": 2048,
       "message": "hongbao not found: {0:?}",
       "name": "HongbaoNotFound"
     },
     {
-      "code": 3329,
+      "code": 2049,
       "message": "hongbao id already used: {0:?}",
       "name": "HongbaoAlreadyExists"
     },
     {
-      "code": 3330,
+      "code": 2050,
       "message": "hongbao expired: {0:?}",
       "name": "HongbaoExpired"
     },
     {
-      "code": 3331,
+      "code": 2051,
       "message": "hongbao is not expired: {0:?}",
       "name": "HongbaoNotExpired"
     },
     {
-      "code": 3332,
+      "code": 2052,
       "message": "hongbao is still active: {0:?}",
       "name": "HongbaoStillActive"
     },
     {
-      "code": 3333,
+      "code": 2053,
       "message": "invalid hongbao definition: {0}",
       "name": "InvalidHongbaoDefinition"
     },
     {
-      "code": 3334,
+      "code": 2054,
       "message": "hongbao claimant is not eligible: {0:?}",
       "name": "HongbaoNotEligible"
     },
     {
-      "code": 3335,
+      "code": 2055,
       "message": "hongbao already claimed by: {0:?}",
       "name": "HongbaoAlreadyClaimed"
     },
     {
-      "code": 3336,
+      "code": 2056,
       "message": "hongbao escrow invariant violated: {0:?}",
       "name": "HongbaoEscrowInvariantViolation"
     },
     {
-      "code": 3337,
+      "code": 2057,
       "message": "secure randomness unavailable: {0}",
       "name": "HongbaoRandomnessUnavailable"
     },
     {
-      "code": 3338,
+      "code": 2058,
       "message": "hongbao cleanup wake rejected",
       "name": "HongbaoCleanupWakeRejected"
     },
     {
-      "code": 3339,
+      "code": 2059,
       "message": "Transparent TokenError",
       "name": "TokenError",
       "transparent": true
     },
     {
-      "code": 3340,
+      "code": 2060,
       "message": "Transparent IdentityError",
       "name": "IdentityError",
       "transparent": true
     },
     {
-      "code": 3341,
+      "code": 2061,
       "message": "Transparent SftError",
       "name": "SftError",
       "transparent": true

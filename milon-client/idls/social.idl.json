@@ -763,8 +763,8 @@
       "args": [
         {
           "name": "claimant",
-          "role": "signer",
-          "type": "Signer"
+          "role": "any_signer",
+          "type": "AnySigner"
         },
         {
           "name": "hongbao_id",
@@ -1564,7 +1564,7 @@
     },
     {
       "code": 2609,
-      "message": "the inviting community administrator must pay for the transaction: {0:?}",
+      "message": "the inviting community administrator must pay for this instruction: {0:?}",
       "name": "CommunityAdminPayerRequired"
     },
     {

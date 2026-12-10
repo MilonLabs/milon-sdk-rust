@@ -215,13 +215,11 @@ mod tests {
             signers: vec![crate::AccountSignerView {
                 index: 7,
                 weight: 1,
-                identity: crate::SignerIdentity::Keyless {
-                    address_seed: [5; 32],
-                },
+                identity: crate::SignerIdentity::Ed25519([5; 32]),
             }],
         };
         let mut account_wire = postcard::to_allocvec(&address).unwrap();
-        account_wire.extend_from_slice(&[1, 1, 7, 1, 4]); // Threshold, count, index, weight, identity tag.
+        account_wire.extend_from_slice(&[1, 1, 7, 1, 1]); // Threshold, count, index, weight, identity tag.
         account_wire.extend_from_slice(&[5; 32]);
         assert_eq!(
             postcard::from_bytes::<AccountView>(&account_wire).unwrap(),

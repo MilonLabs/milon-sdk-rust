@@ -4,12 +4,9 @@ use milon_client::{
 };
 use milon_crypto::{Address, PublicKey, secretkey::SecretKey};
 use milon_idl_core::Method as IdlMethod;
-use milon_local_wallet::{
-    AccountAuthorization, AccountSigners, LocalSigner, LocalWallet, SignatureAlgorithm, Signer,
-    SigningPlan,
-};
+use milon_local_wallet::{AccountSigners, LocalSigner, LocalWallet, SignatureAlgorithm, Signer};
 use milon_primitives::{
-    AccountSignature, AnySigner, B256, Bitmap64, ChainId, Signer as ChainSigner, TxHash,
+    AccountSignature, AnySigner, B256, Bitmap64, Signer as ChainSigner, TxHash,
 };
 use milon_provider::{ProviderBuilder, ProviderError, TerminalTxFiller, TransactionRequest};
 use milon_rpc_client::RpcClient;
@@ -99,15 +96,13 @@ async fn create_account_submits_signed_account_create_transaction() {
 }
 
 #[tokio::test]
-async fn wallet_enabled_account_methods_sign_instruction_with_every_registered_signer() {
+async fn account_creation_uses_only_the_default_payer_authorization() {
     let transport = AccountTransport::default();
     let submitted = Arc::clone(&transport.submitted);
     let client = RpcClient::builder().transport(transport, false);
     let (mut wallet, public_key) = wallet();
     let signer_b = local_signer([8; 32]);
     let signer_c = local_signer([9; 32]);
-    let signer_b_address = signer_b.address();
-    let signer_c_address = signer_c.address();
     wallet.register_signer(signer_b).expect("register signer b");
     wallet.register_signer(signer_c).expect("register signer c");
     let signer_a_address = wallet.default_account();
@@ -117,20 +112,12 @@ async fn wallet_enabled_account_methods_sign_instruction_with_every_registered_s
 
     let submitted = submitted.lock().expect("submitted transaction lock");
     let transaction = &submitted[0];
-    assert_eq!(transaction.signatures().len(), 3);
+    let [(owner, signature)] = transaction.signatures() else {
+        panic!("expected just the default payer");
+    };
     assert_eq!(transaction.payer, Some(signer_a_address));
-    for (address, signature) in transaction.signatures() {
-        assert!(signature.authorizes_ix(0));
-        assert_eq!(*address == signer_a_address, signature.authorizes_payer());
-    }
-    let signature_addresses = transaction
-        .signatures()
-        .iter()
-        .map(|(address, _)| *address)
-        .collect::<Vec<_>>();
-    assert!(signature_addresses.contains(&signer_a_address));
-    assert!(signature_addresses.contains(&signer_b_address));
-    assert!(signature_addresses.contains(&signer_c_address));
+    assert_eq!(*owner, signer_a_address);
+    assert_eq!(signature.auth_bit, AccountSignature::auth_payer());
     assert_eq!(
         transaction.instructions()[0],
         account::Create {
@@ -301,91 +288,38 @@ async fn any_signer_method_uses_owner_as_gas_signer_without_transaction_payer() 
 }
 
 #[tokio::test]
-async fn any_signer_method_rejects_an_explicit_payer() {
-    let (wallet, _) = wallet();
-    let owner = wallet.default_account();
-    let filler = WalletFiller::new(wallet);
-    let client = RpcClient::builder().transport(AccountTransport::default(), false);
-    let provider = ProviderBuilder::new().connect_client(client);
-    let request = TransactionRequest::from_method(account::Vote {
-        owner: AnySigner::new(owner),
-        proposal_hash: B256::new([4; 32]),
-    })
-    .expect("create AnySigner request")
-    .with_chain_id(ChainId::new(900_000_001))
-    .with_stamp(456)
-    .with_payer(owner);
-
-    let error = filler
-        .fill(&provider, request)
-        .await
-        .expect_err("instruction-only request with payer must fail");
-
-    assert!(matches!(
-        error,
-        ProviderError::InvalidTransactionRequest { reason }
-            if reason == "instruction-only request must not set payer"
-    ));
-}
-
-#[tokio::test]
-async fn instruction_only_explicit_plan_retains_all_authorizations() {
+async fn any_signer_method_allows_an_independent_default_payer() {
     let (mut wallet, _) = wallet();
     let owner = wallet.default_account();
-    let secondary_secret_key = SecretKey::from_bytes(&[8; 32]).expect("fixed signer");
-    let secondary_signer =
-        LocalSigner::from_secret_key(secondary_secret_key, SignatureAlgorithm::Ed25519)
-            .expect("secondary signer");
-    let secondary_owner = secondary_signer.address();
-    wallet
-        .register_signer(secondary_signer)
-        .expect("register signer");
-
-    let resolver = RecordingAccountResolver::default();
-    let requested_owners = Arc::clone(&resolver.requested_owners);
-    let filler = WalletFiller::with_resolver(wallet, resolver);
+    let secondary = local_signer([8; 32]);
+    let payer = secondary.address();
+    wallet.register_signer(secondary).unwrap();
+    let filler = WalletFiller::with_resolver(wallet, RecordingAccountResolver::default());
     let client = RpcClient::builder().transport(AccountTransport::default(), false);
     let provider = ProviderBuilder::new().connect_client(client);
-    let plan = SigningPlan::new(owner)
-        .authorize(AccountAuthorization::new(secondary_owner, vec![0]))
-        .authorize(AccountAuthorization::new(owner, vec![0]).with_payer());
     let request = TransactionRequest::from_method(account::Vote {
         owner: AnySigner::new(owner),
         proposal_hash: B256::new([4; 32]),
     })
-    .expect("create AnySigner request")
-    .with_chain_id(ChainId::new(900_000_001))
+    .unwrap()
+    .with_chain_id(CHAIN_ID)
     .with_stamp(456)
-    .with_signing_plan(plan);
+    .with_payer(payer);
 
-    let sendable = filler
-        .fill(&provider, request)
-        .await
-        .expect("fill instruction-only request");
-    let transaction = sendable.as_transaction().expect("filled transaction");
-
-    assert_eq!(transaction.payer, None);
-    assert_eq!(
-        transaction
-            .signatures()
-            .iter()
-            .map(|(signature_owner, _)| *signature_owner)
-            .collect::<Vec<_>>(),
-        vec![secondary_owner, owner]
-    );
-    assert_eq!(
-        transaction.signatures()[0].1.auth_bit,
-        AccountSignature::auth_ixes([0])
-    );
-    assert_eq!(
-        transaction.signatures()[1].1.auth_bit,
-        AccountSignature::auth_ix_and_payer(0)
-    );
-    assert_eq!(
-        *requested_owners.lock().expect("requested owner lock"),
-        vec![vec![secondary_owner, owner]]
-    );
+    let sendable = filler.fill(&provider, request).await.unwrap();
+    let transaction = sendable.as_transaction().unwrap();
+    let [(signer, business), (gas_owner, payment)] = transaction.signatures() else {
+        panic!("expected business signer and independent gas payer");
+    };
+    assert_eq!(transaction.payer, Some(payer));
+    assert_eq!(*signer, owner);
+    assert_eq!(business.auth_bit, AccountSignature::auth_ix(0));
+    assert_eq!(*gas_owner, payer);
+    assert_eq!(payment.auth_bit, AccountSignature::auth_payer());
 }
+
+#[path = "account_provider/gas.rs"]
+mod gas;
 
 #[tokio::test]
 async fn signer_method_retains_payer_authorization() {
@@ -437,9 +371,7 @@ async fn account_view_methods_decode_typed_outputs() {
 
     assert_eq!(account.threshold, 1);
     assert_eq!(signers.0.threshold, 2);
-    let identity = account::SignerIdentity::Keyless {
-        address_seed: [7; 32].into(),
-    };
+    let identity = account::SignerIdentity::Ed25519([8; 32].into());
     assert_eq!(signers.1.len(), 2);
     assert_eq!(signers.1[1], (identity.clone(), 3, 1));
     assert_eq!(resolved, vec![identity]);

@@ -10,8 +10,8 @@ mod view_output;
 pub use decoded::{DecodedEvent, DecodedInstruction, DecodedResource};
 pub use error::{Error, Result};
 pub use method::{
-    DecodeInstruction, Method, MethodKind, SigningMode, TypedInstruction, View, ViewMethod, Write,
-    WriteMethod,
+    DecodeInstruction, GasPayment, Method, MethodKind, SigningMode, TypedInstruction, View,
+    ViewMethod, Write, WriteMethod,
 };
 pub use milon_crypto::{Address, PublicKey, signature::Signature};
 pub use milon_primitives::{

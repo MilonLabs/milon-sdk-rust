@@ -884,8 +884,15 @@ Persisted history receipts use `Receipt` and omit fields specific to simulation.
 `milon_client::idls::app_err::get_app_err(69)` returns `PqSignatureRequired`.
 The current validator error takes precedence over the legacy randomness application error with the same code.
 
-The IDL update also changes staking and validator responsibilities, renames Gift to Hongbao in Token and Social, and
-unifies the Keyless Authenticate and Bind interfaces. Migrate calls that used removed types to the new IDL.
+## Gas Payment and Hongbao
+
+Hongbao uses App ID 8. Rebuild pending Hongbao instructions with the updated bindings before signing. Account signer identities now support Secp256k1, Ed25519, BLS12-381, and FN-DSA-512. `SignerIdentity::public_key()` returns a `PublicKey` directly.
+
+A chargeable instruction uses its instruction payer first, then the default transaction payer, then the application sponsor when supported. An account other than the default payer claims gas by setting bit 63 and the business instruction bits for the instructions it pays. A separate default payer sets only bit 63. Set the payer and instruction order before signing because both are part of the transaction hash.
+
+Use `SigningPlan::new(default_payer)` to configure a default payer or `SigningPlan::without_default_payer()` to use instruction payers or application sponsorship. `SigningPlan::payer()` returns an `Option<Address>`. The wallet filler uses the typed method's declared business signers and payment policy. For a role resolved from chain state, it uses the wallet's default account unless you supply a signing plan. A sponsored method such as `hongbao::ClaimHongbao` uses the application sponsor when called without an explicit payment plan or payer. Sponsored instructions accept at most one business account with one current signature. For larger multisig authorizations, attach an explicit payment plan or call `TransactionRequest::with_payer`.
+
+Vote authorization requires explicit payment. When the voted multisig account pays gas itself, include current member signatures that meet its payment threshold. When a separate account pays, the vote-gated account can omit its current signatures.
 
 ## Social Community DIDs
 
@@ -893,7 +900,7 @@ Community methods now take `community_did: Address`. After submitting `CreateCom
 
 `CreateCommunity` and `UpdateCommunityUri` accept either a public HTTP, HTTPS or IPFS URI or inline JSON. The limit is 512 UTF-8 bytes. Use `CommunityMembership` to check membership. The chain issues a public `CommunityMember` credential for each member.
 
-A direct invitation uses `AddCommunityMember`. The administrator and invitee both authorize the instruction, and the administrator pays for the transaction.
+A direct invitation uses `AddCommunityMember`. The administrator and invitee both authorize the instruction, and the administrator pays for the invitation instruction.
 
 ```rust
 use milon_client::{idl_core::Method, social};

@@ -5,7 +5,8 @@ use milon_crypto::{Address, PublicKey, secretkey::SecretKey};
 use milon_idl_core::Method as IdlMethod;
 use milon_local_wallet::{LocalSigner, LocalWallet, SignatureAlgorithm, Signer};
 use milon_primitives::{
-    Bitmap64, ChainHead, ChainId, PackedInstruction, Signer as ChainSigner, Transaction, TxHash,
+    AccountSignature, Bitmap64, ChainHead, ChainId, PackedInstruction, Signer as ChainSigner,
+    Transaction, TxHash,
 };
 use milon_provider::ProviderBuilder;
 use milon_rpc_client::RpcClient;
@@ -191,15 +192,13 @@ async fn token_ownership_and_mint_writes_submit_generated_instructions() {
 }
 
 #[tokio::test]
-async fn wallet_enabled_token_methods_sign_instruction_with_every_registered_signer() {
+async fn token_owner_lookup_uses_only_the_default_wallet_account() {
     let transport = TokenTransport::default();
     let submitted = Arc::clone(&transport.submitted);
     let client = RpcClient::builder().transport(transport, false);
     let (mut wallet, _) = wallet();
     let signer_b = local_signer([8; 32]);
     let signer_c = local_signer([9; 32]);
-    let signer_b_address = signer_b.address();
-    let signer_c_address = signer_c.address();
     wallet.register_signer(signer_b).expect("register signer b");
     wallet.register_signer(signer_c).expect("register signer c");
     let signer_a_address = wallet.default_account();
@@ -212,20 +211,12 @@ async fn wallet_enabled_token_methods_sign_instruction_with_every_registered_sig
 
     let submitted = submitted.lock().expect("submitted transaction lock");
     let transaction = &submitted[0];
-    assert_eq!(transaction.signatures().len(), 3);
+    let [(owner, signature)] = transaction.signatures() else {
+        panic!("expected only the token owner's authorization");
+    };
     assert_eq!(transaction.payer, Some(signer_a_address));
-    for (address, signature) in transaction.signatures() {
-        assert!(signature.authorizes_ix(0));
-        assert_eq!(*address == signer_a_address, signature.authorizes_payer());
-    }
-    let signature_addresses = transaction
-        .signatures()
-        .iter()
-        .map(|(address, _)| *address)
-        .collect::<Vec<_>>();
-    assert!(signature_addresses.contains(&signer_a_address));
-    assert!(signature_addresses.contains(&signer_b_address));
-    assert!(signature_addresses.contains(&signer_c_address));
+    assert_eq!(*owner, signer_a_address);
+    assert_eq!(signature.auth_bit, AccountSignature::auth_ix_and_payer(0));
 }
 
 // #[tokio::test]
@@ -303,9 +294,12 @@ async fn token_compliance_and_faucet_writes_submit_generated_instructions() {
     let transport = TokenTransport::default();
     let submitted = Arc::clone(&transport.submitted);
     let client = RpcClient::builder().transport(transport, false);
-    let (wallet, _) = wallet();
+    let (mut wallet, _) = wallet();
+    let issuer = local_signer([1; 32]);
+    let token_signer = ChainSigner::new(issuer.address());
+    let payer = wallet.default_account();
+    wallet.register_signer(issuer).unwrap();
     let provider = ProviderBuilder::new().wallet(wallet).connect_client(client);
-    let token_signer = ChainSigner::new(address([1; 32]));
     let owner = address([2; 32]);
     let token_address = address([5; 32]);
 
@@ -334,7 +328,19 @@ async fn token_compliance_and_faucet_writes_submit_generated_instructions() {
     let submitted = submitted.lock().expect("submitted transaction lock");
     assert_eq!(submitted.len(), 6);
     assert_eq!(discriminator(&submitted[0].instructions()[0]), 62196);
+    let [(issuer, business), (gas_owner, payment)] = submitted[0].signatures() else {
+        panic!("expected separate token issuer and default gas payer");
+    };
+    assert_eq!(issuer, token_signer.address());
+    assert_eq!(business.auth_bit, AccountSignature::auth_ix(0));
+    assert_eq!(*gas_owner, payer);
+    assert_eq!(payment.auth_bit, AccountSignature::auth_payer());
     assert_eq!(discriminator(&submitted[5].instructions()[0]), 63796);
+    assert_eq!(submitted[5].payer, None);
+    assert_eq!(
+        submitted[5].signatures()[0].1.auth_bit,
+        AccountSignature::auth_ix(0)
+    );
 }
 
 #[tokio::test]

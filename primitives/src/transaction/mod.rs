@@ -64,22 +64,29 @@ impl AccountSignature {
         }
     }
 
-    #[inline]
-    /// Appends a multisignature key entry.
-    pub fn add(&mut self, index: u8, signature: Signature) {
-        self.add_multisig_key(index, signature);
+    /// Inserts a multisignature key entry in ascending slot order.
+    pub fn add(&mut self, index: u8, signature: Signature) -> milon_crypto::error::Result<()> {
+        self.add_multisig_key(index, signature)
     }
 
-    #[inline]
-    /// Appends a multisignature key entry to this signature set.
-    pub fn add_multisig_key(&mut self, index: u8, signature: Signature) {
-        assert!(index < Bitmap64::BITS);
-        debug_assert!(
-            self.pubkey.is_none(),
-            "pubkey mode cannot add multisig keys"
-        );
+    /// Inserts a multisignature key. A rejected insert leaves the signature unchanged.
+    pub fn add_multisig_key(
+        &mut self,
+        index: u8,
+        signature: Signature,
+    ) -> milon_crypto::error::Result<()> {
+        if index >= Bitmap64::BITS
+            || self.pubkey.is_some()
+            || self.sig_bit.test(index)
+            || self.sig_bit.raw().count_ones() as usize != self.signatures.len()
+        {
+            return Err(milon_crypto::error::Error::InvalidSignature);
+        }
+        let lower_slots = self.sig_bit.raw() & ((1u64 << index) - 1);
+        self.signatures
+            .insert(lower_slots.count_ones() as usize, signature);
         self.sig_bit = self.sig_bit.set(index);
-        self.signatures.push(signature);
+        Ok(())
     }
 
     #[inline]
@@ -175,6 +182,7 @@ impl AccountSignature {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Transaction {
     pub stamp: u64,
+    /// Default gas payer for instructions without an explicit payer.
     pub payer: Option<Address>,
     pub instructions: Vec<PackedInstruction>,
     pub signatures: Vec<(Address, AccountSignature)>,
@@ -315,6 +323,21 @@ mod tests {
     use serde::Deserialize;
 
     const TEST_CHAIN_ID: ChainId = ChainId::new(900_000_001);
+
+    #[test]
+    fn multisig_add_orders_signatures_and_leaves_state_intact_on_invalid_slots() {
+        let sign = |tag| Signature::ED25519([tag; 64].into());
+        let mut account = AccountSignature::new(63, sign(63));
+        account.add(0, sign(0)).unwrap();
+        account.add_multisig_key(5, sign(5)).unwrap();
+        assert_eq!(account.sig_bit.raw(), (1 << 63) | (1 << 5) | 1);
+        assert_eq!(account.signatures, [sign(0), sign(5), sign(63)]);
+        let valid = account.clone();
+        for index in [5, 64] {
+            assert!(account.add(index, sign(1)).is_err());
+            assert_eq!(account, valid);
+        }
+    }
 
     #[test]
     fn auth_vote_ixes_sets_vote_bit_and_instruction_bits() {

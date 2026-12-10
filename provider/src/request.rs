@@ -1,7 +1,7 @@
 //! Mutable, wallet-independent transaction requests.
 
 use crate::ProviderError;
-use milon_idl_core::{SigningMode, WriteMethod};
+use milon_idl_core::{GasPayment, SigningMode, WriteMethod};
 use milon_primitives::{
     Address, ChainId, MAX_IX_COUNT, PackedInstruction, SigningPlan, Transaction,
 };
@@ -15,6 +15,8 @@ pub struct TransactionRequest {
     instructions: Vec<PackedInstruction>,
     signing_plan: Option<SigningPlan>,
     signing_mode: SigningMode,
+    gas_payment: Option<GasPayment>,
+    signer_addresses: Option<Vec<Address>>,
     voted: bool,
 }
 
@@ -27,6 +29,8 @@ impl Default for TransactionRequest {
             instructions: Vec::new(),
             signing_plan: None,
             signing_mode: SigningMode::PayerAndInstructions,
+            gas_payment: None,
+            signer_addresses: None,
             voted: false,
         }
     }
@@ -49,7 +53,10 @@ impl TransactionRequest {
     where
         M: WriteMethod,
     {
+        let signer_addresses = method.signer_addresses();
         let mut request = Self::new(vec![method.pack()?])?;
+        request.signer_addresses = signer_addresses;
+        request.gas_payment = Some(M::GAS_PAYMENT);
         request.signing_mode = M::SIGNING_MODE;
         Ok(request)
     }
@@ -112,6 +119,16 @@ impl TransactionRequest {
         self.signing_mode
     }
 
+    /// Returns the gas payment policy for a request created from a typed method.
+    pub const fn gas_payment(&self) -> Option<GasPayment> {
+        self.gas_payment
+    }
+
+    /// Returns the business signer addresses for a method with explicit roles.
+    pub fn signer_addresses(&self) -> Option<&[Address]> {
+        self.signer_addresses.as_deref()
+    }
+
     /// Marks this request as a voted transaction.
     pub fn set_voted(&mut self) {
         self.voted = true;
@@ -156,12 +173,12 @@ impl TransactionRequest {
         let chain_id = self.chain_id.ok_or(ProviderError::IncompleteTransaction)?;
         let stamp = self.stamp.ok_or(ProviderError::IncompleteTransaction)?;
         validate_instruction_count(&self.instructions)?;
-        if let Some(plan) = &self.signing_plan {
-            if self.payer.is_some_and(|payer| payer != plan.payer()) {
-                return Err(ProviderError::InvalidTransactionRequest {
-                    reason: "payer does not match signing plan payer".to_owned(),
-                });
-            }
+        if let Some(plan) = &self.signing_plan
+            && self.payer.is_some_and(|payer| Some(payer) != plan.payer())
+        {
+            return Err(ProviderError::InvalidTransactionRequest {
+                reason: "payer does not match signing plan payer".to_owned(),
+            });
         }
         Ok(Transaction::new_with_stamp(
             chain_id,

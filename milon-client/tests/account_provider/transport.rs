@@ -99,20 +99,13 @@ fn view_payload(instruction: &PackedInstruction) -> Vec<u8> {
             },
             vec![
                 (SignerIdentity::from(public_key([7; 32])), 0_u8, 2_u8),
-                (
-                    SignerIdentity::Keyless {
-                        address_seed: [7; 32],
-                    },
-                    3,
-                    1,
-                ),
+                (SignerIdentity::Ed25519([8; 32]), 3, 1),
             ],
         ))
         .expect("encode signer list"),
-        27426 => postcard::to_allocvec(&vec![SignerIdentity::Keyless {
-            address_seed: [7; 32],
-        }])
-        .expect("encode resolved"),
+        27426 => {
+            postcard::to_allocvec(&vec![SignerIdentity::Ed25519([8; 32])]).expect("encode resolved")
+        },
         52139 => {
             let account::Method::GetVote { proposal_hash, .. } =
                 account::decode_instruction(instruction.as_slice()).expect("decode GetVote")

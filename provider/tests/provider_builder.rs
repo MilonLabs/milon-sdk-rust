@@ -20,16 +20,14 @@ use tower::{Layer, Service, ServiceBuilder};
 #[derive(Clone)]
 struct StaticTransport;
 
-fn keyless_account_view(address: Address) -> AccountView {
+fn account_view(address: Address) -> AccountView {
     AccountView {
         address,
         threshold: 1,
         signers: vec![AccountSignerView {
             index: 4,
             weight: 1,
-            identity: SignerIdentity::Keyless {
-                address_seed: [7; 32],
-            },
+            identity: SignerIdentity::Ed25519([7; 32]),
         }],
     }
 }
@@ -78,13 +76,13 @@ impl Service<RequestPacket> for StaticTransport {
             },
             Method::GetAccount => {
                 let address: Address = postcard::from_bytes(&request.body).expect("decode address");
-                let view = keyless_account_view(address);
+                let view = account_view(address);
                 postcard::to_allocvec(&view).expect("encode account view")
             },
             Method::BatchGetAccount => {
                 let addresses: Vec<Address> = postcard::from_bytes(&request.body).unwrap();
                 let results = vec![
-                    Ok(keyless_account_view(addresses[0])),
+                    Ok(account_view(addresses[0])),
                     Err(ApiFailure {
                         code: None,
                         message: "account not found".to_owned(),
@@ -356,7 +354,7 @@ fn provider_get_account_decodes_account_view() {
 
     match call.as_mut().poll(&mut context) {
         Poll::Ready(Ok(view)) => {
-            assert_eq!(view, keyless_account_view(address));
+            assert_eq!(view, account_view(address));
         },
         other => panic!("unexpected provider poll result: {other:?}"),
     }
@@ -372,7 +370,7 @@ async fn batch_get_account_preserves_signer_identities_and_item_errors() {
         .batch_get_account(vec![address, missing])
         .await
         .unwrap();
-    assert_eq!(results[0], Ok(keyless_account_view(address)));
+    assert_eq!(results[0], Ok(account_view(address)));
     assert_eq!(
         results[1].as_ref().unwrap_err().message,
         "account not found"

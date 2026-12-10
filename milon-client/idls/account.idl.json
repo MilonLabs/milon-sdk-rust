@@ -239,6 +239,7 @@
         }
       ],
       "discriminator": 52917,
+      "explicit_payment": true,
       "handler": "vote_init",
       "kind": "entry",
       "name": "VoteInit"
@@ -264,6 +265,7 @@
         }
       ],
       "discriminator": 24406,
+      "explicit_payment": true,
       "handler": "vote",
       "kind": "entry",
       "name": "Vote"
@@ -458,16 +460,6 @@
           ],
           "kind": "tuple",
           "name": "FnDsa512"
-        },
-        {
-          "fields": [
-            {
-              "name": "address_seed",
-              "type": "B256"
-            }
-          ],
-          "kind": "struct",
-          "name": "Keyless"
         }
       ]
     },
@@ -758,11 +750,6 @@
       "code": 271,
       "message": "Invalid signature",
       "name": "SignatureInvalid"
-    },
-    {
-      "code": 272,
-      "message": "Keyless session signature verification failed for account: {0:?}",
-      "name": "KeylessSessionVerifyFailed"
     },
     {
       "code": 273,

@@ -5,9 +5,8 @@ clients, typed IDL bindings, and local wallet signing. Use it to query Milon
 nodes, build and sign transactions, and simulate or submit them. See the
 [SDK usage guide](Rust-SDK-Guide.md) for examples.
 
-The workspace crates are marked `publish = false`. Cargo fetches `milon_wallet`
-and `milon_crypto` from [MilonLabs/milon-crates](https://github.com/MilonLabs/milon-crates)
-at tag `v0.1.0`.
+The workspace crates are marked `publish = false`. Cargo fetches `milon_crypto` from
+[MilonLabs/milon-crates](https://github.com/MilonLabs/milon-crates) using the revision in `Cargo.lock`.
 
 ## Crates
 

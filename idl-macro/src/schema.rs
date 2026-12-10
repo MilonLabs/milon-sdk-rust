@@ -37,6 +37,12 @@ pub(crate) struct IdlInstruction {
     #[serde(default)]
     pub(crate) sponsor: bool,
     #[serde(default)]
+    pub(crate) validator: bool,
+    #[serde(default)]
+    pub(crate) explicit_payment: bool,
+    #[serde(default)]
+    pub(crate) signer_lookups: serde_json::Map<String, serde_json::Value>,
+    #[serde(default)]
     pub(crate) args: Vec<IdlArg>,
     #[serde(default)]
     pub(crate) returns: Option<IdlReturn>,

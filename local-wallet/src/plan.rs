@@ -124,8 +124,8 @@ impl PreparedSigningPlan {
         &self.intent
     }
 
-    /// Returns the payer declared by the prepared intent.
-    pub fn payer(&self) -> milon_crypto::Address {
+    /// Returns the default payer declared by the prepared intent.
+    pub fn payer(&self) -> Option<Address> {
         self.intent.payer()
     }
 
@@ -155,11 +155,18 @@ impl SigningPlanInput for milon_primitives::SigningPlan {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum SignerSelection {
+    FullThreshold,
+    AvailableWeight,
+    SingleMember,
+}
+
 pub(crate) fn select_chain_signers(
     owner: Address,
     account: &WalletAccount,
     snapshot: &AccountSigners,
-    require_threshold: bool,
+    selection: SignerSelection,
 ) -> Result<Vec<PreparedSigner>> {
     if snapshot.threshold() == 0 {
         return Err(WalletError::InvalidAccountSnapshot(owner));
@@ -183,7 +190,7 @@ pub(crate) fn select_chain_signers(
         .signers()
         .iter()
         .filter_map(|signer| {
-            let public_key = signer.identity().public_key()?;
+            let public_key = signer.identity().public_key();
             let local = account.signer_by_public_key(&public_key)?;
             Some((signer, local.public_key()))
         })
@@ -203,11 +210,16 @@ pub(crate) fn select_chain_signers(
             public_key: *public_key,
             index: signer.index(),
         });
-        if available >= u16::from(snapshot.threshold()) {
+        if matches!(selection, SignerSelection::SingleMember)
+            || available >= u16::from(snapshot.threshold())
+        {
             break;
         }
     }
-    if available == 0 || (require_threshold && available < u16::from(snapshot.threshold())) {
+    if available == 0
+        || (matches!(selection, SignerSelection::FullThreshold)
+            && available < u16::from(snapshot.threshold()))
+    {
         return Err(WalletError::InsufficientSignerWeight {
             owner,
             available,

@@ -15,6 +15,7 @@ fn current_chain_idls_decode_all_instructions_and_errors() {
     let embedded_index: Value =
         serde_json::from_slice(&fs::read(sdk.join("index.json")).unwrap()).unwrap();
     assert_eq!(embedded_index, index, "stale SDK IDL index");
+    assert!(!sdk.join("keyless.idl.json").exists());
     for entry in index["apps"].as_array().unwrap() {
         let file = entry["idl"].as_str().unwrap();
         let document: Value = serde_json::from_slice(&fs::read(chain.join(file)).unwrap()).unwrap();
@@ -33,6 +34,12 @@ fn current_chain_idls_decode_all_instructions_and_errors() {
                 .unwrap_or_else(|error| panic!("{file} {}: {error}", method["name"]));
             assert_eq!(decoded.app_name, entry["name"].as_str().unwrap());
             assert_eq!(decoded.instruction_name, method["name"].as_str().unwrap());
+            wire.push(0);
+            assert!(
+                decode_instruction(&wire).is_err(),
+                "accepted trailing bytes: {file} {}",
+                method["name"]
+            );
         }
         assert_errors(&document);
     }
@@ -184,6 +191,11 @@ fn hex_bytes(hex: &str) -> Vec<u8> {
 
 #[test]
 fn current_hongbao_idl_decodes_receipt_events_and_resources() {
+    assert_eq!(milon_client::hongbao::APP_ID, 8);
+    assert!(matches!(
+        get_app_err(13 << 8),
+        Err(idl_core::Error::UnknownAppId(13))
+    ));
     let chain = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Milon/app/idl/hongbao.idl.json");
     let document: Value = serde_json::from_slice(&fs::read(chain).unwrap()).unwrap();
     for event in document["events"].as_array().unwrap() {

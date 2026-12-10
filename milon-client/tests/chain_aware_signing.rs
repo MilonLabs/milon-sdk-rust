@@ -2,20 +2,13 @@
 
 use bytes::Bytes;
 use futures_util::future::Ready;
-use milon_client::{
-    AccountProviderExt, AccountSignerList, MilonProviderBuilderExt, WalletFiller, account,
-};
+use milon_client::{AccountProviderExt, AccountSignerList, MilonProviderBuilderExt, account};
 use milon_crypto::{PublicKey, secretkey::SecretKey};
 use milon_local_wallet::{
-    AccountAuthorization, LocalSigner, LocalWallet, MultisigSlot, SignatureAlgorithm, Signer,
-    SigningPlan, WalletError,
+    LocalSigner, LocalWallet, MultisigSlot, SignatureAlgorithm, Signer, WalletError,
 };
-use milon_primitives::{
-    AccountSignature, Bitmap64, ChainHead, ChainId, PackedInstruction, Transaction, TxHash,
-};
-use milon_provider::{
-    ProviderBuilder, ProviderError, SendableTransaction, TerminalTxFiller, TransactionRequest,
-};
+use milon_primitives::{Bitmap64, ChainHead, ChainId, PackedInstruction, Transaction, TxHash};
+use milon_provider::{ProviderBuilder, ProviderError};
 use milon_rpc_client::RpcClient;
 use milon_rpc_types::{ApiFailure, Method, Status};
 use milon_transport::{RequestPacket, ResponsePacket, TransportError};
@@ -168,177 +161,8 @@ fn multisig_wallet() -> (LocalWallet, milon_crypto::Address) {
     (wallet, multisig_owner)
 }
 
-fn fully_filled_voted_request(owner: milon_crypto::Address) -> TransactionRequest {
-    let mut request = TransactionRequest::new(vec![
-        PackedInstruction::from(vec![1, 2, 3]),
-        PackedInstruction::from(vec![4, 5, 6]),
-    ])
-    .unwrap()
-    .with_chain_id(ChainId::new(900_000_001))
-    .with_stamp(456)
-    .with_payer(owner);
-    request.set_voted();
-    request
-}
-
-fn voted_request_with_relayer(
-    owner: milon_crypto::Address,
-    payer: milon_crypto::Address,
-) -> TransactionRequest {
-    let plan = SigningPlan::new(payer)
-        .authorize(AccountAuthorization::new(owner, vec![0, 1]))
-        .authorize(AccountAuthorization::new(payer, vec![0, 1]).with_payer());
-    TransactionRequest::new(vec![
-        PackedInstruction::from(vec![1, 2, 3]),
-        PackedInstruction::from(vec![4, 5, 6]),
-    ])
-    .unwrap()
-    .with_chain_id(ChainId::new(900_000_001))
-    .with_stamp(456)
-    .with_payer(payer)
-    .with_signing_plan(plan)
-}
-
-#[tokio::test]
-async fn voted_transaction_with_relayer_signs_payer_and_keeps_vote_unsigned() {
-    let (mut wallet, multisig_owner) = multisig_wallet();
-    let relayer = LocalSigner::from_secret_key(
-        SecretKey::from_bytes(&[10; 32]).unwrap(),
-        SignatureAlgorithm::Ed25519,
-    )
-    .unwrap();
-    let payer = relayer.address();
-    wallet.register_signer(relayer).unwrap();
-    wallet.set_default_account(payer).unwrap();
-    let filler = WalletFiller::new(wallet);
-    let client = RpcClient::builder().transport(ChainAwareTransport::default(), false);
-    let provider = ProviderBuilder::new().connect_client(client);
-
-    let mut request = voted_request_with_relayer(multisig_owner, payer);
-    request.set_voted();
-    let result = filler.fill(&provider, request).await.unwrap();
-    let SendableTransaction::Transaction(transaction) = result else {
-        panic!("voted transaction must be terminally filled");
-    };
-
-    assert_eq!(transaction.signatures().len(), 2);
-    let vote_signature = transaction
-        .signatures()
-        .iter()
-        .find(|(owner, _)| *owner == multisig_owner)
-        .map(|(_, signature)| signature)
-        .unwrap();
-    assert_eq!(
-        vote_signature.auth_bit,
-        AccountSignature::auth_vote_ixes([0, 1])
-    );
-    assert!(vote_signature.signatures.is_empty());
-    let payer_signature = transaction
-        .signatures()
-        .iter()
-        .find(|(owner, _)| *owner == payer)
-        .map(|(_, signature)| signature)
-        .unwrap();
-    assert!(payer_signature.authorizes_payer());
-    assert!(!payer_signature.signatures.is_empty());
-}
-
-#[tokio::test]
-async fn voted_transaction_can_infer_sole_multisig_owner_for_single_signer_payer() {
-    let (mut wallet, multisig_owner) = multisig_wallet();
-    let relayer = LocalSigner::from_secret_key(
-        SecretKey::from_bytes(&[11; 32]).unwrap(),
-        SignatureAlgorithm::Ed25519,
-    )
-    .unwrap();
-    let payer = relayer.address();
-    wallet.register_signer(relayer).unwrap();
-    wallet.set_default_account(payer).unwrap();
-    let filler = WalletFiller::new(wallet);
-    let client = RpcClient::builder().transport(ChainAwareTransport::default(), false);
-    let provider = ProviderBuilder::new().connect_client(client);
-    let plan = SigningPlan::new(payer)
-        .authorize(AccountAuthorization::new(payer, Vec::new()).with_payer());
-    let mut request = TransactionRequest::new(vec![
-        PackedInstruction::from(vec![1, 2, 3]),
-        PackedInstruction::from(vec![4, 5, 6]),
-    ])
-    .unwrap()
-    .with_chain_id(ChainId::new(900_000_001))
-    .with_stamp(456)
-    .with_payer(payer)
-    .with_signing_plan(plan);
-    request.set_voted();
-
-    let result = filler.fill(&provider, request).await.unwrap();
-    let SendableTransaction::Transaction(transaction) = result else {
-        panic!("voted transaction must be terminally filled");
-    };
-
-    assert!(
-        transaction
-            .signatures()
-            .iter()
-            .any(|(owner, signature)| *owner == multisig_owner
-                && signature.auth_bit == AccountSignature::auth_vote_ixes([0, 1]))
-    );
-    assert!(
-        transaction
-            .signatures()
-            .iter()
-            .any(|(owner, signature)| *owner == payer && signature.authorizes_payer())
-    );
-}
-
-#[tokio::test]
-async fn voted_transaction_with_multisig_wallet_builds_unsigned_vote_signature() {
-    let (wallet, multisig_owner) = multisig_wallet();
-    let filler = WalletFiller::new(wallet);
-    let transport = ChainAwareTransport::default();
-    let view_calls = Arc::clone(&transport.view_calls);
-    let client = RpcClient::builder().transport(transport, false);
-    let provider = ProviderBuilder::new().connect_client(client);
-
-    let result = filler
-        .fill(&provider, fully_filled_voted_request(multisig_owner))
-        .await
-        .unwrap();
-    let SendableTransaction::Transaction(transaction) = result else {
-        panic!("voted transaction must be terminally filled");
-    };
-
-    assert_eq!(transaction.signatures().len(), 1);
-    let (owner, signature) = &transaction.signatures()[0];
-    assert_eq!(*owner, multisig_owner);
-    assert_eq!(signature.auth_bit, AccountSignature::auth_vote_ixes([0, 1]));
-    assert!(signature.sig_bit.is_empty());
-    assert!(signature.signatures.is_empty());
-    assert!(signature.pubkey.is_none());
-    assert_eq!(view_calls.load(Ordering::SeqCst), 0);
-}
-
-#[tokio::test]
-async fn voted_transaction_with_single_signer_wallet_requires_multisig_account() {
-    let wallet = wallet(7);
-    let owner = wallet.default_account();
-    let filler = WalletFiller::new(wallet);
-    let client = RpcClient::builder().transport(ChainAwareTransport::default(), false);
-    let provider = ProviderBuilder::new().connect_client(client);
-
-    let error = filler
-        .fill(&provider, fully_filled_voted_request(owner))
-        .await
-        .unwrap_err();
-
-    let ProviderError::Filler { name, source } = error else {
-        panic!("single-signer voted transaction must fail in WalletFiller");
-    };
-    assert_eq!(name, "WalletFiller");
-    assert!(matches!(
-        source.downcast_ref::<WalletError>(),
-        Some(WalletError::VotedTransactionRequiresMultisig(error_owner)) if *error_owner == owner
-    ));
-}
+#[path = "chain_aware_signing/voted.rs"]
+mod voted;
 
 #[tokio::test]
 async fn list_account_signers_batches_all_owners_in_one_view_call() {
@@ -367,16 +191,7 @@ fn mixed_signer_list(threshold: u8) -> AccountSignerList {
             threshold,
             last_modified_block: 0,
         },
-        vec![
-            (
-                account::SignerIdentity::Keyless {
-                    address_seed: [7; 32].into(),
-                },
-                1,
-                3,
-            ),
-            (ed25519_identity(7), 6, 1),
-        ],
+        vec![(ed25519_identity(8), 1, 3), (ed25519_identity(7), 6, 1)],
     )
 }
 
@@ -402,7 +217,7 @@ async fn submit_uses_the_local_signer_index_in_a_mixed_account() {
 }
 
 #[tokio::test]
-async fn submit_rejects_a_threshold_that_requires_a_keyless_signer() {
+async fn submit_rejects_a_threshold_that_requires_an_unavailable_signer() {
     let wallet = wallet(7);
     let owner = wallet.default_account();
     let transport =
@@ -422,6 +237,44 @@ async fn submit_rejects_a_threshold_that_requires_a_keyless_signer() {
             if *actual == owner
     ));
     assert!(submitted.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn sponsored_claim_selects_only_one_current_multisig_member() {
+    use milon_client::{MethodProvider, hongbao};
+    use milon_primitives::{AccountSignature, AnySigner};
+
+    let (wallet, owner) = multisig_wallet();
+    let transport = ChainAwareTransport::default().with_signer_results(vec![Ok((
+        account::Account {
+            bitmap: Bitmap64::from_raw((1 << 4) | (1 << 9)),
+            weight: 3,
+            threshold: 3,
+            last_modified_block: 0,
+        },
+        vec![(ed25519_identity(7), 4, 1), (ed25519_identity(8), 9, 2)],
+    ))]);
+    let submitted = Arc::clone(&transport.submitted);
+    let client = RpcClient::builder().transport(transport, false);
+    let provider = ProviderBuilder::new().wallet(wallet).connect_client(client);
+    provider
+        .send_method(hongbao::ClaimHongbao {
+            claimant: AnySigner::new(owner),
+            hongbao_id: owner,
+        })
+        .await
+        .unwrap();
+
+    let submitted = submitted.lock().unwrap();
+    let tx = &submitted[0];
+    assert_eq!(tx.payer, None);
+    let [(signer, signature)] = tx.signatures() else {
+        panic!("expected only the claimant's authorization");
+    };
+    assert_eq!(*signer, owner);
+    assert_eq!(signature.auth_bit, AccountSignature::auth_ix(0));
+    assert_eq!(signature.sig_bit, Bitmap64::from_raw(1 << 9));
+    assert_eq!(signature.signatures.len(), 1);
 }
 
 #[tokio::test]

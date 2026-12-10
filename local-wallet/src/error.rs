@@ -57,13 +57,21 @@ pub enum WalletError {
     #[error("missing payer authorization: {0}")]
     MissingPayerAuthorization(Address),
 
-    /// A non-payer account attempts to authorize the payer role.
+    /// An instruction payer does not authorize any instructions.
     #[error("invalid payer authorization: {0}")]
     InvalidPayerAuthorization(Address),
 
     /// The transaction's explicit payer differs from the signing plan.
     #[error("transaction payer does not match signing plan: {0}")]
     TransactionPayerMismatch(Address),
+
+    /// Existing signatures bind the transaction to its current default payer.
+    #[error("cannot change the default payer of a signed transaction")]
+    SignedTransactionPayerChange,
+
+    /// An account authorization contains neither instruction nor payment bits.
+    #[error("empty transaction authorization: {0}")]
+    EmptyAuthorization(Address),
 
     /// An instruction index cannot be represented or is absent from the transaction.
     #[error("invalid instruction index: {0}")]

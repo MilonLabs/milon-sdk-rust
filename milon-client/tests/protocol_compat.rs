@@ -1,20 +1,5 @@
 use idl_core::{Address, Method, Token};
 use milon_client::{account, idl_core, primitives::SignerIdentity};
-use serde::Serialize;
-
-#[derive(Serialize)]
-struct NodeKeylessProviderWire {
-    provider_id: [u8; 32],
-    kind: u8,
-    display_name: String,
-    issuer: String,
-    allowed_algs: Vec<String>,
-    max_id_token_age_ms: u64,
-    max_session_ttl_ms: u64,
-    owner: Option<Address>,
-    keys: Vec<()>,
-    key_revision: u64,
-}
 
 #[test]
 fn account_signer_identity_matches_node_postcard_tags_and_widths() {
@@ -23,13 +8,6 @@ fn account_signer_identity_matches_node_postcard_tags_and_widths() {
         (SignerIdentity::Ed25519([7; 32]), 32, "Ed25519"),
         (SignerIdentity::Bls12381([7; 48].into()), 48, "Bls12381"),
         (SignerIdentity::FnDsa512([7; 897].into()), 897, "FnDsa512"),
-        (
-            SignerIdentity::Keyless {
-                address_seed: [7; 32],
-            },
-            32,
-            "Keyless",
-        ),
     ];
 
     for (tag, (expected, width, variant)) in (0_u8..).zip(identities) {
@@ -57,37 +35,11 @@ fn account_signer_identity_matches_node_postcard_tags_and_widths() {
 }
 
 #[test]
-fn decodes_node_keyless_provider_string_algorithm_wire() {
-    let provider = NodeKeylessProviderWire {
-        provider_id: [0x11; 32],
-        kind: 0,
-        display_name: "Google".to_owned(),
-        issuer: "https://issuer.example".to_owned(),
-        allowed_algs: vec!["RS256".to_owned()],
-        max_id_token_age_ms: 300_000,
-        max_session_ttl_ms: 86_400_000,
-        owner: None,
-        keys: Vec::new(),
-        key_revision: 0,
-    };
-    let encoded = postcard::to_allocvec(&provider).expect("encode node provider");
-
-    let decoded =
-        milon_client::decode_resource(10056985480167392574, encoded).expect("decode node provider");
-
-    let Token::Struct { name, fields } = decoded.token else {
-        panic!("expected KeylessProvider struct token");
-    };
-    assert_eq!(name, "KeylessProvider");
-
-    let allowed_algs = fields
-        .into_iter()
-        .find(|field| field.name == "allowed_algs")
-        .expect("allowed_algs field");
-    assert_eq!(
-        allowed_algs.value,
-        Token::Vec(vec![Token::String("RS256".to_owned())])
-    );
+fn account_signer_identity_rejects_removed_tag() {
+    let mut wire = [7; 33];
+    wire[0] = 4;
+    assert!(postcard::from_bytes::<SignerIdentity>(&wire).is_err());
+    assert!(postcard::from_bytes::<account::SignerIdentity>(&wire).is_err());
 }
 
 #[test]

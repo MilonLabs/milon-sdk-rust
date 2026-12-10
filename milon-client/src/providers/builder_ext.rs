@@ -2,7 +2,7 @@ use super::{account_resolver::RpcAccountResolver, wallet_filler::WalletFiller};
 use crate::ClientResult;
 use milon_idl_core::WriteMethod;
 use milon_local_wallet::LocalWallet;
-use milon_primitives::{AccountAuthorization, SigningPlan, TxHash};
+use milon_primitives::TxHash;
 use milon_provider::{
     FillProvider, NoTerminal, Provider, ProviderBuilder, TransactionRequest, TxFiller,
 };
@@ -33,9 +33,7 @@ pub trait WalletEnabledProvider: Provider {
     /// Returns the wallet associated with this provider.
     fn wallet(&self) -> &LocalWallet;
 
-    /// Packs and submits a write method authorized by every local wallet account.
-    ///
-    /// Signers registered in wallet will sign ix=0, including default-signer.
+    /// Submits a write using the method's business roles and gas policy.
     fn send_wallet_method<'a, M>(
         &'a self,
         method: M,
@@ -45,19 +43,7 @@ pub trait WalletEnabledProvider: Provider {
         M: WriteMethod + Send + 'static,
     {
         async move {
-            let default_account = self.wallet().default_account();
-            let plan = self.wallet().account_owners().fold(
-                SigningPlan::new(default_account),
-                |plan, owner| {
-                    let authorization = AccountAuthorization::new(owner, vec![0]);
-                    if owner == default_account {
-                        plan.authorize(authorization.with_payer())
-                    } else {
-                        plan.authorize(authorization)
-                    }
-                },
-            );
-            let request = TransactionRequest::from_method(method)?.with_signing_plan(plan);
+            let request = TransactionRequest::from_method(method)?;
             Ok(self.send_transaction(request).await?)
         }
     }

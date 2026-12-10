@@ -104,7 +104,7 @@ fn signing_plan_exposes_payer_and_authorizations() {
     let authorization = AccountAuthorization::new(owner, vec![0, 1]).with_payer();
     let plan = SigningPlan::new(owner).authorize(authorization.clone());
 
-    assert_eq!(plan.payer(), owner);
+    assert_eq!(plan.payer(), Some(owner));
     assert_eq!(plan.authorizations(), &[authorization]);
 }
 
@@ -131,10 +131,7 @@ fn account_snapshot_preserves_chain_signer_metadata() {
 
     assert_eq!(snapshot.bitmap(), Bitmap64::from_raw(1 << 7));
     assert_eq!(snapshot.threshold(), 2);
-    assert_eq!(
-        snapshot.signers()[0].identity().public_key(),
-        Some(public_key)
-    );
+    assert_eq!(snapshot.signers()[0].identity().public_key(), public_key);
     assert_eq!(snapshot.signers()[0].index(), 7);
     assert_eq!(snapshot.signers()[0].weight(), 2);
 }
@@ -270,23 +267,54 @@ fn rejects_existing_payer_without_payer_authorization_without_mutating_transacti
 
     assert!(matches!(
         result,
-        Err(WalletError::TransactionPayerMismatch(address)) if address == owner
+        Err(WalletError::MissingPayerAuthorization(address)) if address == owner
     ));
     assert_eq!(transaction, before);
 }
 
 #[test]
-fn rejects_payer_bit_on_non_payer_without_mutating_transaction() {
+fn can_append_an_instruction_payer_without_invalidating_existing_signatures() {
     let payer = signer(1).address();
     let other = signer(2);
     let other_owner = other.address();
     let mut wallet = LocalWallet::new(signer(1));
     wallet.register_signer(other).unwrap();
     let mut transaction = transaction();
+    let default_plan =
+        SigningPlan::new(payer).authorize(AccountAuthorization::new(payer, vec![0]).with_payer());
+    wallet
+        .sign_transaction_with_plan(&mut transaction, &default_plan)
+        .unwrap();
+    let hash = transaction.tx_hash();
+
+    let ix_plan = SigningPlan::new(payer)
+        .authorize(AccountAuthorization::new(other_owner, vec![1]).with_payer());
+    wallet
+        .sign_transaction_with_plan(&mut transaction, &ix_plan)
+        .unwrap();
+
+    assert_eq!(transaction.tx_hash(), hash);
+    assert_eq!(transaction.payer, Some(payer));
+    assert_eq!(
+        transaction.signatures()[0].1.auth_bit,
+        AccountSignature::auth_ix_and_payer(0)
+    );
+    assert_eq!(
+        transaction.signatures()[1].1.auth_bit,
+        AccountSignature::auth_ix_and_payer(1)
+    );
+}
+
+#[test]
+fn non_default_payer_requires_an_instruction_bit() {
+    let payer = signer(1).address();
+    let other_owner = signer(2).address();
+    let wallet = LocalWallet::new(signer(1));
+    let mut transaction = transaction();
     let before = transaction.clone();
     let plan = SigningPlan::new(payer)
-        .authorize(AccountAuthorization::new(payer, vec![0]).with_payer())
-        .authorize(AccountAuthorization::new(other_owner, vec![1]).with_payer());
+        .authorize(AccountAuthorization::new(payer, vec![0, 1]).with_payer())
+        .authorize(AccountAuthorization::new(other_owner, Vec::new()).with_payer());
 
     let result = wallet.sign_transaction_with_plan(&mut transaction, &plan);
 
@@ -364,14 +392,14 @@ fn rejects_already_signed_owner_without_mutating_transaction() {
 }
 
 #[test]
-fn rejects_transaction_with_an_existing_payer_without_mutating_transaction() {
+fn rejects_changing_default_payer_after_signing() {
     let payer = signer(1).address();
     let other_owner = signer(2).address();
     let wallet = LocalWallet::new(signer(1));
     let mut transaction = transaction();
     transaction.add_signature(
         other_owner,
-        AccountSignature::unsigned(AccountSignature::auth_payer()),
+        AccountSignature::unsigned(AccountSignature::auth_ix_and_payer(1)),
     );
     let before = transaction.clone();
     let plan =
@@ -381,7 +409,7 @@ fn rejects_transaction_with_an_existing_payer_without_mutating_transaction() {
 
     assert!(matches!(
         result,
-        Err(WalletError::TransactionAlreadyHasPayer(address)) if address == other_owner
+        Err(WalletError::SignedTransactionPayerChange)
     ));
     assert_eq!(transaction, before);
 }

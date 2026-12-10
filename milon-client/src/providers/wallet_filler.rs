@@ -1,65 +1,21 @@
 use super::account_resolver::{AccountResolver, RpcAccountResolver};
 use milon_crypto::Address;
-use milon_idl_core::SigningMode;
-use milon_local_wallet::{
-    AccountAuthorization, AccountSigners, LocalWallet, PreparedSigningPlan, SigningPlan,
-    WalletError,
-};
-use milon_primitives::{AccountSignature, Transaction};
+use milon_idl_core::{GasPayment, SigningMode};
+use milon_local_wallet::{AccountAuthorization, LocalWallet, SigningPlan, WalletError};
+use milon_primitives::AccountSignature;
 use milon_provider::{
     Provider, ProviderError, SendableTransaction, TerminalTxFiller, TransactionRequest,
 };
-use std::{
-    collections::BTreeMap,
-    fmt::{self, Debug, Formatter},
-};
+use std::fmt::{self, Debug, Formatter};
+
+mod gas;
+use gas::{invalid_request, validate_gas_payment};
 
 #[derive(Clone)]
 /// Signs provider transaction requests with a local wallet.
 pub struct WalletFiller<R = RpcAccountResolver> {
     wallet: LocalWallet,
     resolver: R,
-}
-
-#[derive(Clone, Copy)]
-enum RequestSigningPolicy {
-    PayerAndInstructions,
-    InstructionsOnly,
-}
-
-impl From<SigningMode> for RequestSigningPolicy {
-    fn from(signing_mode: SigningMode) -> Self {
-        match signing_mode {
-            SigningMode::PayerAndInstructions => Self::PayerAndInstructions,
-            SigningMode::InstructionsOnly => Self::InstructionsOnly,
-        }
-    }
-}
-
-impl RequestSigningPolicy {
-    fn prepare(
-        self,
-        wallet: &LocalWallet,
-        plan: SigningPlan,
-        snapshots: &BTreeMap<Address, Option<AccountSigners>>,
-    ) -> Result<PreparedSigningPlan, WalletError> {
-        match self {
-            Self::PayerAndInstructions => wallet.prepare_signing_plan(plan, snapshots),
-            Self::InstructionsOnly => wallet.prepare_instruction_only_signing_plan(plan, snapshots),
-        }
-    }
-
-    fn sign(
-        self,
-        wallet: &LocalWallet,
-        transaction: &mut Transaction,
-        plan: &PreparedSigningPlan,
-    ) -> Result<(), WalletError> {
-        match self {
-            Self::PayerAndInstructions => wallet.sign_transaction_with_plan(transaction, plan),
-            Self::InstructionsOnly => wallet.sign_instruction_only_with_plan(transaction, plan),
-        }
-    }
 }
 
 impl<R: Debug> Debug for WalletFiller<R> {
@@ -93,202 +49,194 @@ impl<R> WalletFiller<R> {
     }
 }
 
-impl<R> TerminalTxFiller for WalletFiller<R>
-where
-    R: AccountResolver,
-{
+impl<R: AccountResolver> TerminalTxFiller for WalletFiller<R> {
     async fn fill<P: Provider>(
         &self,
         provider: &P,
         mut request: TransactionRequest,
     ) -> Result<SendableTransaction, ProviderError> {
-        if request.is_voted() {
-            if let Some(plan) = request.take_signing_plan() {
-                return fill_voted_with_payer(&self.wallet, plan, request);
-            }
-
-            let owner = request
-                .payer()
-                .unwrap_or_else(|| self.wallet.default_account());
-            if !self.wallet.is_multisig_account(&owner) {
-                return Err(ProviderError::Filler {
-                    name: "WalletFiller",
-                    source: Box::new(WalletError::VotedTransactionRequiresMultisig(owner)),
-                });
-            }
-            let instruction_count = request.instructions().len();
-            if instruction_count > usize::from(u8::MAX) + 1 {
-                return Err(ProviderError::InvalidTransactionRequest {
-                    reason: "instruction index exceeds u8".to_owned(),
-                });
-            }
-            let auth_bit = AccountSignature::auth_vote_ixes(
-                (0..request.instructions().len()).map(|index| index as u8),
-            );
-            let mut transaction = request.into_transaction()?;
-            transaction.push_signature(owner, AccountSignature::unsigned(auth_bit));
-            return Ok(SendableTransaction::Transaction(transaction));
-        }
-
-        match request.signing_mode() {
-            SigningMode::PayerAndInstructions => self.fill_with_payer(provider, request).await,
-            SigningMode::InstructionsOnly => self.fill_instruction_only(provider, request).await,
-        }
-    }
-}
-
-impl<R> WalletFiller<R>
-where
-    R: AccountResolver,
-{
-    async fn fill_with_payer<P: Provider>(
-        &self,
-        provider: &P,
-        mut request: TransactionRequest,
-    ) -> Result<SendableTransaction, ProviderError> {
-        let plan = request.take_signing_plan();
-        let owner = request
-            .payer()
-            .or_else(|| plan.as_ref().map(SigningPlan::payer))
-            .unwrap_or_else(|| self.wallet.default_account());
-
-        if let Some(plan) = &plan {
-            if plan.payer() != owner {
-                return Err(ProviderError::InvalidTransactionRequest {
-                    reason: "payer does not match signing plan payer".to_owned(),
-                });
-            }
-        }
-        request.set_payer(owner);
-        let instruction_indices = instruction_indices(&request)?;
-        let plan = plan.unwrap_or_else(|| {
-            SigningPlan::new(owner)
-                .authorize(AccountAuthorization::new(owner, instruction_indices).with_payer())
-        });
-        let plan = plan.ensure_payer_authorization();
-        let owners = plan.authorization_owners().collect::<Vec<_>>();
-        let snapshots = self.resolver.resolve(provider, &owners).await?;
-        self.sign_request(request, plan, &snapshots, SigningMode::PayerAndInstructions)
-    }
-
-    async fn fill_instruction_only<P: Provider>(
-        &self,
-        provider: &P,
-        mut request: TransactionRequest,
-    ) -> Result<SendableTransaction, ProviderError> {
-        if request.payer().is_some() {
-            return Err(ProviderError::InvalidTransactionRequest {
-                reason: "instruction-only request must not set payer".to_owned(),
-            });
-        }
-        let plan = match request.take_signing_plan() {
+        let mut plan = match request.take_signing_plan() {
             Some(plan) => plan,
-            None => {
-                let owner = self.wallet.default_account();
-                let instruction_indices = instruction_indices(&request)?;
-                SigningPlan::new(owner)
-                    .authorize(AccountAuthorization::new(owner, instruction_indices).with_payer())
-            },
+            None => self.default_plan(&request),
         };
-        let owners = plan.authorization_owners().collect::<Vec<_>>();
-        let snapshots = self.resolver.resolve(provider, &owners).await?;
-        self.sign_request(request, plan, &snapshots, SigningMode::InstructionsOnly)
-    }
+        if let Some(payer) = request.payer()
+            && plan.payer() != Some(payer)
+        {
+            return Err(invalid_request("payer does not match signing plan payer"));
+        }
+        if let Some(payer) = plan.payer() {
+            request.set_payer(payer);
+            plan = plan.ensure_payer_authorization();
+        }
 
-    fn sign_request(
-        &self,
-        request: TransactionRequest,
-        plan: SigningPlan,
-        snapshots: &BTreeMap<Address, Option<AccountSigners>>,
-        signing_mode: SigningMode,
-    ) -> Result<SendableTransaction, ProviderError> {
-        let policy = RequestSigningPolicy::from(signing_mode);
-        let prepared = policy
-            .prepare(&self.wallet, plan, snapshots)
-            .map_err(|error| ProviderError::Filler {
-                name: "WalletFiller",
-                source: Box::new(error),
-            })?;
+        if let Some(required) = request.signer_addresses() {
+            let mut business = plan
+                .authorizations()
+                .iter()
+                .filter(|authorization| authorization.instruction_indices.contains(&0));
+            if business.clone().count() != required.len()
+                || business.any(|authorization| !required.contains(&authorization.owner))
+            {
+                return Err(invalid_request(
+                    "signing plan does not match the instruction's business signers",
+                ));
+            }
+        }
 
+        let any_signers = match request.signing_mode() {
+            SigningMode::InstructionsOnly if !request.is_voted() => request
+                .signer_addresses()
+                .map_or_else(|| vec![self.wallet.default_account()], <[Address]>::to_vec),
+            _ => Vec::new(),
+        };
+        let typed_payment = request.gas_payment();
+        let vote = if request.is_voted() {
+            let (signing_plan, vote) =
+                split_vote_plan(&self.wallet, plan, request.instructions().len())?;
+            plan = signing_plan;
+            Some(vote)
+        } else {
+            None
+        };
         let mut transaction = request.into_transaction()?;
-        policy
-            .sign(&self.wallet, &mut transaction, &prepared)
-            .map_err(|error| ProviderError::Filler {
-                name: "WalletFiller",
-                source: Box::new(error),
-            })?;
+        let owners = plan.authorization_owners().collect::<Vec<_>>();
+        if !owners.is_empty() {
+            let snapshots = self.resolver.resolve(provider, &owners).await?;
+            let sponsored = typed_payment == Some(GasPayment::Sponsored)
+                && !plan
+                    .authorizations()
+                    .iter()
+                    .any(|authorization| authorization.authorize_payer);
+            let prepared = self
+                .wallet
+                .prepare_signing_plan_for_any_signers(plan, &snapshots, &any_signers, sponsored)
+                .map_err(wallet_error)?;
+            if let Some(vote) = vote.as_ref().filter(|vote| vote.cosign) {
+                self.wallet.sign_voted_transaction_with_plan(
+                    &mut transaction,
+                    &prepared,
+                    vote.owner,
+                )
+            } else {
+                self.wallet
+                    .sign_transaction_with_plan(&mut transaction, &prepared)
+            }
+            .map_err(wallet_error)?;
+        }
+        if let Some(vote) = vote.filter(|vote| !vote.cosign) {
+            if vote.indices.is_empty()
+                || vote
+                    .indices
+                    .iter()
+                    .any(|&index| usize::from(index) >= transaction.instructions().len())
+            {
+                return Err(invalid_request("invalid vote instruction indices"));
+            }
+            let auth = AccountSignature::auth_vote_ixes(vote.indices);
+            transaction.push_signature(vote.owner, AccountSignature::unsigned(auth));
+        }
+        validate_gas_payment(&transaction, typed_payment)?;
         Ok(SendableTransaction::Transaction(transaction))
     }
 }
 
-fn instruction_indices(request: &TransactionRequest) -> Result<Vec<u8>, ProviderError> {
-    request
-        .instructions()
-        .iter()
-        .enumerate()
-        .map(|(index, _)| {
-            u8::try_from(index).map_err(|_| ProviderError::InvalidTransactionRequest {
-                reason: "instruction index exceeds u8".to_owned(),
-            })
-        })
-        .collect()
+impl<R> WalletFiller<R> {
+    fn default_plan(&self, request: &TransactionRequest) -> SigningPlan {
+        let wallet_owner = self.wallet.default_account();
+        let payment = request.gas_payment().unwrap_or_default();
+        let self_pay = request.signing_mode() == SigningMode::InstructionsOnly
+            && !matches!(payment, GasPayment::Sponsored | GasPayment::Exempt)
+            && request.payer().is_none()
+            && request
+                .signer_addresses()
+                .is_none_or(|owners| owners.len() == 1);
+        let default_payer = request.payer().or_else(|| {
+            (request.is_voted()
+                || (!self_pay && matches!(payment, GasPayment::Required | GasPayment::Explicit)))
+            .then_some(wallet_owner)
+        });
+        let mut plan =
+            default_payer.map_or_else(SigningPlan::without_default_payer, SigningPlan::new);
+        let indices = (0..request.instructions().len() as u8).collect::<Vec<_>>();
+        let inferred_owner =
+            if request.is_voted() && !self.wallet.is_multisig_account(&wallet_owner) {
+                self.wallet.sole_multisig_account().unwrap_or(wallet_owner)
+            } else {
+                wallet_owner
+            };
+        let owners = request
+            .signer_addresses()
+            .unwrap_or(std::slice::from_ref(&inferred_owner));
+        for owner in owners {
+            let mut authorization = AccountAuthorization::new(*owner, indices.clone());
+            if self_pay && owners.len() == 1 {
+                authorization = authorization.with_payer();
+            }
+            plan = plan.authorize(authorization);
+        }
+        plan
+    }
 }
 
-fn fill_voted_with_payer(
+struct VoteAuthorization {
+    owner: Address,
+    indices: Vec<u8>,
+    cosign: bool,
+}
+
+/// Extracts the vote-only entry so the wallet signs only accounts which need current signatures.
+fn split_vote_plan(
     wallet: &LocalWallet,
     plan: SigningPlan,
-    mut request: TransactionRequest,
-) -> Result<SendableTransaction, ProviderError> {
-    let payer = request.payer().unwrap_or(plan.payer());
-    if payer != plan.payer() {
-        return Err(ProviderError::InvalidTransactionRequest {
-            reason: "payer does not match signing plan payer".to_owned(),
-        });
+    instruction_count: usize,
+) -> Result<(SigningPlan, VoteAuthorization), ProviderError> {
+    let mut candidates = plan.authorizations().iter().filter(|authorization| {
+        !authorization.instruction_indices.is_empty()
+            && wallet.is_multisig_account(&authorization.owner)
+    });
+    let Some(vote) = candidates.next() else {
+        let owner = wallet
+            .sole_multisig_account()
+            .filter(|owner| Some(*owner) != plan.payer())
+            .ok_or_else(|| {
+                wallet_error(WalletError::VotedTransactionRequiresMultisig(
+                    wallet.default_account(),
+                ))
+            })?;
+        return Ok((plan, VoteAuthorization {
+            owner,
+            indices: (0..instruction_count as u8).collect(),
+            cosign: false,
+        }));
+    };
+    if candidates.next().is_some() {
+        return Err(invalid_request(
+            "voted transaction requires an unambiguous multisignature owner",
+        ));
     }
-    request.set_payer(payer);
-
-    let vote_owner = plan
+    let signing_plan = plan
+        .payer()
+        .map_or_else(SigningPlan::without_default_payer, SigningPlan::new);
+    let signing_plan = plan
         .authorizations()
         .iter()
-        .map(|authorization| authorization.owner)
-        .find(|owner| *owner != payer && wallet.is_multisig_account(owner))
-        .or_else(|| {
-            wallet
-                .sole_multisig_account()
-                .filter(|owner| *owner != payer)
-        })
-        .ok_or_else(|| ProviderError::InvalidTransactionRequest {
-            reason: "voted transaction requires a separate multisignature owner".to_owned(),
-        })?;
-    if !wallet.is_multisig_account(&vote_owner) {
-        return Err(ProviderError::Filler {
-            name: "WalletFiller",
-            source: Box::new(WalletError::VotedTransactionRequiresMultisig(vote_owner)),
-        });
-    }
-
-    let instruction_count = request.instructions().len();
-    let auth_bit =
-        AccountSignature::auth_vote_ixes((0..instruction_count).map(|index| index as u8));
-    let mut transaction = request.into_transaction()?;
-    transaction.push_signature(vote_owner, AccountSignature::unsigned(auth_bit));
-
-    let payer_instruction_indices = plan
-        .authorizations()
-        .iter()
-        .find(|authorization| authorization.owner == payer)
-        .map(|authorization| authorization.instruction_indices.clone())
-        .unwrap_or_default();
-    let payer_plan = SigningPlan::new(payer)
-        .authorize(AccountAuthorization::new(payer, payer_instruction_indices).with_payer());
-    wallet
-        .sign_transaction_with_plan(&mut transaction, &payer_plan)
-        .map_err(|error| ProviderError::Filler {
-            name: "WalletFiller",
-            source: Box::new(error),
-        })?;
-    Ok(SendableTransaction::Transaction(transaction))
+        .filter(|authorization| authorization.owner != vote.owner || vote.authorize_payer)
+        .cloned()
+        .fold(signing_plan, SigningPlan::authorize);
+    Ok((signing_plan, VoteAuthorization {
+        owner: vote.owner,
+        indices: if vote.authorize_payer {
+            Vec::new()
+        } else {
+            vote.instruction_indices.clone()
+        },
+        cosign: vote.authorize_payer,
+    }))
 }
 
-#[allow(dead_code)]
-fn _transaction_type_is_used(_: Transaction) {}
+fn wallet_error(error: WalletError) -> ProviderError {
+    ProviderError::Filler {
+        name: "WalletFiller",
+        source: Box::new(error),
+    }
+}

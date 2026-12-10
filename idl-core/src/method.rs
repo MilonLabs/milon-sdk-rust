@@ -1,7 +1,7 @@
 //! IDL method contracts.
 
 use crate::Result;
-use milon_primitives::PackedInstruction;
+use milon_primitives::{Address, PackedInstruction};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 /// Identifies whether an IDL method writes state or only reads state.
@@ -13,12 +13,26 @@ pub enum MethodKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-/// Selects which transaction components are covered by a method signature.
+/// Describes the account threshold policy for the instruction.
 pub enum SigningMode {
-    /// Sign both the payer and the packed instruction bytes.
+    /// Business signers must meet the full threshold.
     PayerAndInstructions,
-    /// Sign only the packed instruction bytes.
+    /// The business role accepts an individual member of the account.
     InstructionsOnly,
+}
+
+/// Gas payment policy declared by the chain IDL.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum GasPayment {
+    /// An instruction payer or default payer is required.
+    #[default]
+    Required,
+    /// The application can pay when both explicit payment sources are absent.
+    Sponsored,
+    /// The instruction incurs no gas charge.
+    Exempt,
+    /// The transaction requires explicit payment and cannot use application sponsorship.
+    Explicit,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +60,17 @@ pub trait Method: Sized {
     const OUTPUT_TYPE_TAG: Option<u64> = None;
     /// Transaction signing mode required by this method.
     const SIGNING_MODE: SigningMode = SigningMode::PayerAndInstructions;
+
+    /// Gas payment policy for this instruction.
+    const GAS_PAYMENT: GasPayment = GasPayment::Required;
+
+    /// Returns the business signer addresses when they are all encoded in the method.
+    ///
+    /// An empty list denotes a method with zero business signers. An implicit signer role
+    /// is resolved outside the method and returns `None`.
+    fn signer_addresses(&self) -> Option<Vec<Address>> {
+        None
+    }
 
     /// Encodes this method into the wire instruction consumed by the chain.
     fn pack(self) -> Result<PackedInstruction>;

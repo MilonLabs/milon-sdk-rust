@@ -16,7 +16,6 @@ idl!("idls/identity.idl.json");
 idl!("idls/nft.idl.json");
 idl!("idls/randomness.idl.json");
 idl!("idls/randomness_demo.idl.json");
-idl!("idls/keyless.idl.json");
 idl!("idls/lucky_box.idl.json");
 idl!("idls/sftoken.idl.json");
 idl!("idls/social.idl.json");
@@ -33,9 +32,6 @@ impl From<account::SignerIdentity> for primitives::SignerIdentity {
             account::SignerIdentity::Ed25519(key) => Self::Ed25519(key.into_array()),
             account::SignerIdentity::Bls12381(key) => Self::Bls12381(key.into_array().into()),
             account::SignerIdentity::FnDsa512(key) => Self::FnDsa512(key.into_array().into()),
-            account::SignerIdentity::Keyless { address_seed } => Self::Keyless {
-                address_seed: address_seed.into_array(),
-            },
         }
     }
 }
@@ -49,6 +45,29 @@ impl account::VoteProposal {
             .map(|wire| primitives::PackedInstruction::hash_wire(wire, chain_id))
             .collect();
         primitives::vote_proposal_hash(self.auth_bit, &ix_hashes)
+    }
+}
+
+pub(crate) fn instruction_gas_payment(wire: &[u8]) -> idl_core::GasPayment {
+    let [app_id, low, high, ..] = wire else {
+        return idl_core::GasPayment::Required;
+    };
+    let discriminator = u16::from_le_bytes([*low, *high]);
+    match *app_id {
+        account::APP_ID => account::gas_payment(discriminator),
+        commission::APP_ID => commission::gas_payment(discriminator),
+        demo::APP_ID => demo::gas_payment(discriminator),
+        dex::APP_ID => dex::gas_payment(discriminator),
+        funds::APP_ID => funds::gas_payment(discriminator),
+        hongbao::APP_ID => hongbao::gas_payment(discriminator),
+        identity::APP_ID => identity::gas_payment(discriminator),
+        sftoken::APP_ID => sftoken::gas_payment(discriminator),
+        social::APP_ID => social::gas_payment(discriminator),
+        staking::APP_ID => staking::gas_payment(discriminator),
+        system::APP_ID => system::gas_payment(discriminator),
+        token::APP_ID => token::gas_payment(discriminator),
+        validator::APP_ID => validator::gas_payment(discriminator),
+        _ => idl_core::GasPayment::Required,
     }
 }
 
@@ -69,7 +88,6 @@ pub fn decode_instruction(
         Some(funds::APP_ID) => funds::decode_decoded_instruction(wire),
         Some(hongbao::APP_ID) => hongbao::decode_decoded_instruction(wire),
         Some(identity::APP_ID) => identity::decode_decoded_instruction(wire),
-        Some(keyless::APP_ID) => keyless::decode_decoded_instruction(wire),
         Some(lucky_box::APP_ID) => lucky_box::decode_decoded_instruction(wire),
         Some(social::APP_ID) => social::decode_decoded_instruction(wire),
         Some(validator::APP_ID) => {

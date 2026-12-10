@@ -1,4 +1,4 @@
-use super::{LocalWallet, PayerAuthorizationPolicy, SigningPolicy};
+use super::LocalWallet;
 use crate::{LocalSigner, SignatureAlgorithm, WalletError};
 use milon_crypto::secretkey::SecretKey;
 use std::sync::Arc;
@@ -17,19 +17,4 @@ fn duplicate_signer_does_not_detach_shared_registry() {
 
     assert!(matches!(result, Err(WalletError::DuplicateAccount(_))));
     assert!(Arc::ptr_eq(&original.accounts, &clone.accounts));
-}
-
-#[test]
-fn signing_policy_maps_transaction_and_instruction_only_semantics() {
-    assert!(SigningPolicy::Transaction.requires_threshold());
-    assert_eq!(
-        SigningPolicy::Transaction.payer_policy(),
-        PayerAuthorizationPolicy::Required
-    );
-
-    assert!(!SigningPolicy::InstructionOnly.requires_threshold());
-    assert_eq!(
-        SigningPolicy::InstructionOnly.payer_policy(),
-        PayerAuthorizationPolicy::GasRequired
-    );
 }

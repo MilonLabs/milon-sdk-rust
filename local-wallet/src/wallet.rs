@@ -4,7 +4,7 @@ use crate::{
     AccountSigners, LocalSigner, Mnemonic, MultisigAccount, MultisigSlot, PreparedSigningPlan,
     Result, SignatureAlgorithm, Signer, WalletError,
     account::WalletAccount,
-    plan::{AuthorizationResolution, SigningPlanInput, select_chain_signers},
+    plan::{AuthorizationResolution, SignerSelection, SigningPlanInput, select_chain_signers},
 };
 use milon_crypto::{Address, PublicKey, secretkey::SecretKey};
 use milon_primitives::{
@@ -20,30 +20,6 @@ use std::{
 pub struct LocalWallet {
     accounts: Arc<BTreeMap<Address, WalletAccount>>,
     default_account: Address,
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PayerAuthorizationPolicy {
-    Required,
-    GasRequired,
-}
-
-#[derive(Clone, Copy)]
-enum SigningPolicy {
-    Transaction,
-    InstructionOnly,
-}
-
-impl SigningPolicy {
-    const fn requires_threshold(self) -> bool {
-        matches!(self, Self::Transaction)
-    }
-
-    const fn payer_policy(self) -> PayerAuthorizationPolicy {
-        match self {
-            Self::Transaction => PayerAuthorizationPolicy::Required,
-            Self::InstructionOnly => PayerAuthorizationPolicy::GasRequired,
-        }
-    }
 }
 impl LocalWallet {
     /// Creates a wallet whose initial signer is also its default account.
@@ -180,7 +156,7 @@ impl LocalWallet {
         plan: SigningPlan,
         snapshots: &BTreeMap<Address, Option<AccountSigners>>,
     ) -> Result<PreparedSigningPlan> {
-        self.prepare_plan(plan, snapshots, SigningPolicy::Transaction)
+        self.prepare_plan(plan, snapshots, |_| SignerSelection::FullThreshold)
     }
 
     /// Resolves an instruction-only plan without requiring the account threshold.
@@ -192,14 +168,35 @@ impl LocalWallet {
         plan: SigningPlan,
         snapshots: &BTreeMap<Address, Option<AccountSigners>>,
     ) -> Result<PreparedSigningPlan> {
-        self.prepare_plan(plan, snapshots, SigningPolicy::InstructionOnly)
+        self.prepare_plan(plan, snapshots, |_| SignerSelection::AvailableWeight)
+    }
+
+    /// Resolves a plan allowing partial signatures only for the listed AnySigner accounts.
+    ///
+    /// When an application sponsors a method, select one current member per AnySigner role.
+    pub fn prepare_signing_plan_for_any_signers(
+        &self,
+        plan: SigningPlan,
+        snapshots: &BTreeMap<Address, Option<AccountSigners>>,
+        any_signers: &[Address],
+        sponsored: bool,
+    ) -> Result<PreparedSigningPlan> {
+        self.prepare_plan(plan, snapshots, |owner| {
+            if !any_signers.contains(owner) {
+                SignerSelection::FullThreshold
+            } else if sponsored {
+                SignerSelection::SingleMember
+            } else {
+                SignerSelection::AvailableWeight
+            }
+        })
     }
 
     fn prepare_plan(
         &self,
         plan: SigningPlan,
         snapshots: &BTreeMap<Address, Option<AccountSigners>>,
-        policy: SigningPolicy,
+        selection: impl Fn(&Address) -> SignerSelection,
     ) -> Result<PreparedSigningPlan> {
         let mut resolutions = Vec::with_capacity(plan.authorizations().len());
         for position in 0..plan.authorizations().len() {
@@ -220,7 +217,7 @@ impl LocalWallet {
                     owner,
                     account,
                     snapshot,
-                    policy.requires_threshold(),
+                    selection(&owner),
                 )?),
             };
             resolutions.push(resolution);
@@ -257,7 +254,7 @@ impl LocalWallet {
         transaction: &mut Transaction,
         plan: &impl SigningPlanInput,
     ) -> Result<()> {
-        self.sign_with_plan(transaction, plan, SigningPolicy::Transaction)
+        self.sign_with_plan(transaction, plan, plan.intent().payer(), None)
     }
 
     /// Signs an instruction-only plan without setting a transaction payer.
@@ -266,23 +263,47 @@ impl LocalWallet {
         transaction: &mut Transaction,
         plan: &impl SigningPlanInput,
     ) -> Result<()> {
-        self.sign_with_plan(transaction, plan, SigningPolicy::InstructionOnly)
+        if let Some(payer) = plan.intent().payer()
+            && !plan
+                .intent()
+                .authorizations()
+                .iter()
+                .any(|authorization| authorization.owner == payer && authorization.authorize_payer)
+        {
+            return Err(WalletError::MissingPayerAuthorization(payer));
+        }
+        self.sign_with_plan(transaction, plan, None, None)
+    }
+
+    /// Signs a current member authorization for a vote-gated account, including its gas payment.
+    pub fn sign_voted_transaction_with_plan(
+        &self,
+        transaction: &mut Transaction,
+        plan: &impl SigningPlanInput,
+        vote_owner: Address,
+    ) -> Result<()> {
+        if !self.is_multisig_account(&vote_owner) {
+            return Err(WalletError::VotedTransactionRequiresMultisig(vote_owner));
+        }
+        if !plan.intent().authorizations().iter().any(|authorization| {
+            authorization.owner == vote_owner && !authorization.instruction_indices.is_empty()
+        }) {
+            return Err(WalletError::EmptyAuthorization(vote_owner));
+        }
+        self.sign_with_plan(transaction, plan, plan.intent().payer(), Some(vote_owner))
     }
 
     fn sign_with_plan(
         &self,
         transaction: &mut Transaction,
         plan: &impl SigningPlanInput,
-        policy: SigningPolicy,
+        default_payer: Option<Address>,
+        vote_owner: Option<Address>,
     ) -> Result<()> {
-        let payer_policy = policy.payer_policy();
-        let payer_authorized =
-            self.validate_signing_plan(transaction, plan.intent(), payer_policy)?;
+        self.validate_signing_plan(transaction, plan.intent(), default_payer)?;
 
         let original_payer = transaction.payer;
-        if payer_authorized && matches!(payer_policy, PayerAuthorizationPolicy::Required) {
-            transaction.payer = Some(plan.intent().payer());
-        }
+        transaction.payer = default_payer;
         let ix_hashes = transaction.ix_hashes();
         let tx_hash = transaction.tx_hash_with_ix_hashes(&ix_hashes);
 
@@ -291,8 +312,12 @@ impl LocalWallet {
             for (position, authorization) in plan.intent().authorizations().iter().enumerate() {
                 static UNRESOLVED: AuthorizationResolution = AuthorizationResolution::Unresolved;
                 let resolution = plan.resolutions().get(position).unwrap_or(&UNRESOLVED);
-                let mut auth_bit =
-                    AccountSignature::auth_ixes(authorization.instruction_indices.iter().copied());
+                let indices = authorization.instruction_indices.iter().copied();
+                let mut auth_bit = if Some(authorization.owner) == vote_owner {
+                    AccountSignature::auth_vote_ixes(indices)
+                } else {
+                    AccountSignature::auth_ixes(indices)
+                };
                 if authorization.authorize_payer {
                     auth_bit =
                         Bitmap64::from_raw(auth_bit.raw() | AccountSignature::auth_payer().raw());
@@ -341,33 +366,38 @@ impl LocalWallet {
         &self,
         transaction: &Transaction,
         plan: &SigningPlan,
-        payer_policy: PayerAuthorizationPolicy,
-    ) -> Result<bool> {
-        let payer_authorized = plan
-            .authorizations()
-            .iter()
-            .any(|authorization| authorization.authorize_payer);
-        if transaction
-            .payer
-            .is_some_and(|payer| payer != plan.payer() || !payer_authorized)
+        default_payer: Option<Address>,
+    ) -> Result<()> {
+        if let Some(payer) = transaction.payer
+            && default_payer != Some(payer)
         {
-            return Err(WalletError::TransactionPayerMismatch(plan.payer()));
+            return Err(WalletError::TransactionPayerMismatch(payer));
         }
+        let mut default_authorized = transaction.signatures().iter().any(|(owner, signature)| {
+            Some(*owner) == default_payer && signature.authorizes_payer()
+        });
         let mut owners = BTreeSet::new();
         for authorization in plan.authorizations() {
             if !owners.insert(authorization.owner) {
                 return Err(WalletError::DuplicateAuthorization(authorization.owner));
             }
             for &index in &authorization.instruction_indices {
-                if index >= 63 || usize::from(index) >= transaction.instructions().len() {
+                if usize::from(index) >= milon_primitives::MAX_IX_COUNT
+                    || usize::from(index) >= transaction.instructions().len()
+                {
                     return Err(WalletError::InvalidInstructionIndex(index));
                 }
             }
-            if authorization.authorize_payer {
-                if authorization.owner != plan.payer() {
+            if authorization.instruction_indices.is_empty() {
+                if !authorization.authorize_payer {
+                    return Err(WalletError::EmptyAuthorization(authorization.owner));
+                }
+                if Some(authorization.owner) != default_payer {
                     return Err(WalletError::InvalidPayerAuthorization(authorization.owner));
                 }
             }
+            default_authorized |=
+                authorization.authorize_payer && Some(authorization.owner) == default_payer;
             if transaction
                 .signatures()
                 .iter()
@@ -379,21 +409,15 @@ impl LocalWallet {
                 return Err(WalletError::UnknownAccount(authorization.owner));
             }
         }
-        if let Some((owner, _)) = transaction
-            .signatures()
-            .iter()
-            .find(|(_, signature)| signature.authorizes_payer())
-        {
-            return Err(WalletError::TransactionAlreadyHasPayer(*owner));
+        if transaction.payer != default_payer && !transaction.signatures().is_empty() {
+            return Err(WalletError::SignedTransactionPayerChange);
         }
-        if matches!(
-            payer_policy,
-            PayerAuthorizationPolicy::Required | PayerAuthorizationPolicy::GasRequired
-        ) && !payer_authorized
+        if let Some(payer) = default_payer
+            && !default_authorized
         {
-            return Err(WalletError::MissingPayerAuthorization(plan.payer()));
+            return Err(WalletError::MissingPayerAuthorization(payer));
         }
-        Ok(payer_authorized)
+        Ok(())
     }
 }
 

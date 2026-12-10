@@ -1,7 +1,7 @@
 use crate::{
     commission, demo, dex, funds, hongbao, identity, idl_core,
     idls::{account, nft, randomness_demo, token},
-    keyless, lucky_box, randomness, sftoken, social, staking, system, validator,
+    lucky_box, randomness, sftoken, social, staking, system, validator,
 };
 
 /// Decoded application error information from a packed IDL error code.
@@ -31,7 +31,6 @@ pub fn get_app_err(err_code: u16) -> idl_core::Result<IdlError> {
         funds::APP_ID => funds::app_error_name(err_code),
         hongbao::APP_ID => hongbao::app_error_name(err_code),
         identity::APP_ID => identity::app_error_name(err_code),
-        keyless::APP_ID => keyless::app_error_name(err_code),
         lucky_box::APP_ID => lucky_box::app_error_name(err_code),
         validator::APP_ID => {
             validator::app_error_name(err_code).or_else(|| randomness::app_error_name(err_code))
@@ -122,9 +121,14 @@ mod tests {
     fn get_app_err_resolves_new_global_errors() {
         for (code, name) in [
             (28, "ValidatorEpochNotReady"),
+            (29, "InvalidIxSignerCount"),
+            (30, "InvalidSponsorSignature"),
+            (31, "ExplicitPaymentRequired"),
             (70, "ValidatorSignatureRequired"),
             (71, "AmbiguousValidatorSignature"),
             (72, "ValidatorSetUnavailable"),
+            (73, "SignerThresholdRequired"),
+            (74, "MemberSignatureRequired"),
         ] {
             let error = get_app_err(code).expect("global error should be known");
             assert_eq!(error.app_id, 0);

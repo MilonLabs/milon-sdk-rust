@@ -21,7 +21,8 @@ impl AccountAuthorization {
         }
     }
 
-    /// Adds payer authority to this account authorization.
+    /// Sets bit 63 for this account. If the account is not the default payer,
+    /// it claims gas for every chargeable instruction it authorizes.
     #[must_use]
     pub const fn with_payer(mut self) -> Self {
         self.authorize_payer = true;
@@ -32,7 +33,7 @@ impl AccountAuthorization {
 /// The complete set of account authorizations needed to sign a transaction.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SigningPlan {
-    payer: Address,
+    payer: Option<Address>,
     authorizations: Vec<AccountAuthorization>,
 }
 
@@ -41,7 +42,16 @@ impl SigningPlan {
     /// Creates an empty signing plan for the declared payer.
     pub const fn new(payer: Address) -> Self {
         Self {
-            payer,
+            payer: Some(payer),
+            authorizations: Vec::new(),
+        }
+    }
+
+    /// Creates a plan with no default payer. Accounts can pay for their own
+    /// instructions by combining instruction authorization with the payer bit.
+    pub const fn without_default_payer() -> Self {
+        Self {
+            payer: None,
             authorizations: Vec::new(),
         }
     }
@@ -56,21 +66,22 @@ impl SigningPlan {
     /// Ensures that the declared payer authorization carries payer authority.
     #[must_use]
     pub fn ensure_payer_authorization(mut self) -> Self {
+        let Some(payer) = self.payer else { return self };
         if let Some(authorization) = self
             .authorizations
             .iter_mut()
-            .find(|authorization| authorization.owner == self.payer)
+            .find(|authorization| authorization.owner == payer)
         {
             authorization.authorize_payer = true;
         } else {
             self.authorizations
-                .push(AccountAuthorization::new(self.payer, Vec::new()).with_payer());
+                .push(AccountAuthorization::new(payer, Vec::new()).with_payer());
         }
         self
     }
 
-    /// Returns the transaction payer.
-    pub const fn payer(&self) -> Address {
+    /// Returns the default transaction payer, if configured.
+    pub const fn payer(&self) -> Option<Address> {
         self.payer
     }
 
