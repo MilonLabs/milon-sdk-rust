@@ -886,3 +886,33 @@ The current validator error takes precedence over the legacy randomness applicat
 
 The IDL update also changes staking and validator responsibilities, renames Gift to Hongbao in Token and Social, and
 unifies the Keyless Authenticate and Bind interfaces. Migrate calls that used removed types to the new IDL.
+
+## Social Community DIDs
+
+Community methods now take `community_did: Address`. After submitting `CreateCommunity`, find the `CommunitySettings` write in its successful receipt and call `get_resource_path_by_hash` with the write's resource hash. The path contains the DID address. `HongbaoCommunity` returns the community DID as an `Address`.
+
+`CreateCommunity` and `UpdateCommunityUri` accept either a public HTTP, HTTPS or IPFS URI or inline JSON. The limit is 512 UTF-8 bytes. Use `CommunityMembership` to check membership. The chain issues a public `CommunityMember` credential for each member.
+
+A direct invitation uses `AddCommunityMember`. The administrator and invitee both authorize the instruction, and the administrator pays for the transaction.
+
+```rust
+use milon_client::{idl_core::Method, social};
+use milon_primitives::{AccountAuthorization, Signer, SigningPlan};
+use milon_provider::TransactionRequest;
+
+let invitation = social::AddCommunityMember {
+    admin: Signer::new(admin),
+    community_did,
+    member: Signer::new(invitee),
+}.pack()?;
+let plan = SigningPlan::new(admin)
+    .authorize(AccountAuthorization::new(admin, vec![0]).with_payer())
+    .authorize(AccountAuthorization::new(invitee, vec![0]));
+let request = TransactionRequest::new(vec![invitation])?
+    .with_payer(admin)
+    .with_signing_plan(plan);
+```
+
+Use `RemoveCommunityMembers { admin, community_did, members }` with 1–64 distinct member addresses. Pass a one-element vector for a single removal. Dissolution requires the owner to be the last member. Rebuild and re-sign pending community transactions created with the numeric-ID bindings.
+
+For `FollowSponsored`, use a transaction with no explicit payer to charge the sponsor pool. A user who unfollows can follow again through the same sponsored instruction.

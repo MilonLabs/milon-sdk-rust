@@ -3,6 +3,9 @@ use milon_client::{decode_instruction, decode_resource, get_app_err, idl_core};
 use serde_json::Value;
 use std::{fs, path::Path};
 
+#[path = "chain_idl_contract/social.rs"]
+mod social;
+
 #[test]
 fn current_chain_idls_decode_all_instructions_and_errors() {
     let sdk = Path::new(env!("CARGO_MANIFEST_DIR")).join("idls");

@@ -1439,6 +1439,11 @@
           "fields": [],
           "kind": "unit",
           "name": "Organization"
+        },
+        {
+          "fields": [],
+          "kind": "unit",
+          "name": "Community"
         }
       ]
     },
