@@ -89,6 +89,11 @@ pub(crate) fn generate_document(document: &IdlDocument) -> syn::Result<TokenStre
             Some(quote!(#discriminator => ::milon_idl_core::GasPayment::#payment))
         })
         .collect();
+    let signer_arms = document
+        .instructions
+        .iter()
+        .map(generate_signer_arm)
+        .collect();
     let app_error_arms = document
         .errors
         .iter()
@@ -114,6 +119,7 @@ pub(crate) fn generate_document(document: &IdlDocument) -> syn::Result<TokenStre
         wire_decode_arms,
         app_error_arms,
         payment_arms,
+        signer_arms,
     }))
 }
 
@@ -132,6 +138,7 @@ struct GeneratedDocument<'a> {
     wire_decode_arms: Vec<TokenStream>,
     app_error_arms: Vec<TokenStream>,
     payment_arms: Vec<TokenStream>,
+    signer_arms: Vec<TokenStream>,
 }
 
 fn generate_document_module(generated: GeneratedDocument<'_>) -> TokenStream {
@@ -150,6 +157,7 @@ fn generate_document_module(generated: GeneratedDocument<'_>) -> TokenStream {
         wire_decode_arms,
         app_error_arms,
         payment_arms,
+        signer_arms,
     } = generated;
     let instruction_decoding =
         generate_instruction_decoding(app_name, token_helpers, decode_arms, wire_decode_arms);
@@ -195,6 +203,15 @@ fn generate_document_module(generated: GeneratedDocument<'_>) -> TokenStream {
             /// Generated instruction enum containing all IDL methods.
             pub enum Method {
                 #(#method_variants),*
+            }
+
+            /// Decodes the business signer roles. An implicit role returns `None`.
+            pub fn instruction_signers(
+                wire: &[u8],
+            ) -> ::milon_idl_core::Result<Option<Vec<::milon_idl_core::Address>>> {
+                Ok(match decode_instruction(wire)? {
+                    #(#signer_arms),*
+                })
             }
 
             #instruction_decoding
@@ -383,4 +400,32 @@ fn generate_decode_arm(instruction: &IdlInstruction) -> syn::Result<TokenStream>
 
 pub(super) fn ident(name: &str) -> Ident {
     Ident::new(name, Span::call_site())
+}
+
+fn generate_signer_arm(instruction: &IdlInstruction) -> TokenStream {
+    let variant = ident(&instruction.name);
+    if instruction.args.is_empty() {
+        return if instruction.validator || !instruction.signer_lookups.is_empty() {
+            quote!(Method::#variant => None)
+        } else {
+            quote!(Method::#variant => Some(Vec::new()))
+        };
+    }
+    if instruction.validator || !instruction.signer_lookups.is_empty() {
+        return quote!(Method::#variant { .. } => None);
+    }
+    let signers = instruction
+        .args
+        .iter()
+        .filter(|argument| matches!(argument.ty.as_str(), "Signer" | "AnySigner"))
+        .map(|argument| ident(&argument.name))
+        .collect::<Vec<_>>();
+    quote! {
+        Method::#variant { #(#signers,)* .. } => {
+            let mut owners = vec![#(*#signers.address()),*];
+            owners.sort_unstable();
+            owners.dedup();
+            Some(owners)
+        }
+    }
 }

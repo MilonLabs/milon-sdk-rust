@@ -6,10 +6,15 @@ use milon_primitives::AccountSignature;
 use milon_provider::{
     Provider, ProviderError, SendableTransaction, TerminalTxFiller, TransactionRequest,
 };
-use std::fmt::{self, Debug, Formatter};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Debug, Formatter},
+};
 
 mod gas;
+mod signers;
 use gas::{invalid_request, validate_gas_payment};
+use signers::{InstructionSigners, validate_signers};
 
 #[derive(Clone)]
 /// Signs provider transaction requests with a local wallet.
@@ -55,9 +60,14 @@ impl<R: AccountResolver> TerminalTxFiller for WalletFiller<R> {
         provider: &P,
         mut request: TransactionRequest,
     ) -> Result<SendableTransaction, ProviderError> {
+        let roles = InstructionSigners::for_request(&request)?;
+        let auto_sponsor = request.signing_plan().is_none()
+            && request.payer().is_none()
+            && !request.is_voted()
+            && request.gas_payment() == Some(GasPayment::Sponsored);
         let mut plan = match request.take_signing_plan() {
             Some(plan) => plan,
-            None => self.default_plan(&request),
+            None => self.default_plan(&request, &roles),
         };
         if let Some(payer) = request.payer()
             && plan.payer() != Some(payer)
@@ -67,20 +77,6 @@ impl<R: AccountResolver> TerminalTxFiller for WalletFiller<R> {
         if let Some(payer) = plan.payer() {
             request.set_payer(payer);
             plan = plan.ensure_payer_authorization();
-        }
-
-        if let Some(required) = request.signer_addresses() {
-            let mut business = plan
-                .authorizations()
-                .iter()
-                .filter(|authorization| authorization.instruction_indices.contains(&0));
-            if business.clone().count() != required.len()
-                || business.any(|authorization| !required.contains(&authorization.owner))
-            {
-                return Err(invalid_request(
-                    "signing plan does not match the instruction's business signers",
-                ));
-            }
         }
 
         let any_signers = match request.signing_mode() {
@@ -98,18 +94,30 @@ impl<R: AccountResolver> TerminalTxFiller for WalletFiller<R> {
         } else {
             None
         };
+        validate_signers(&plan, vote.as_ref(), &roles)?;
         let mut transaction = request.into_transaction()?;
         let owners = plan.authorization_owners().collect::<Vec<_>>();
         if !owners.is_empty() {
             let snapshots = self.resolver.resolve(provider, &owners).await?;
-            let sponsored = typed_payment == Some(GasPayment::Sponsored)
-                && !plan
-                    .authorizations()
-                    .iter()
-                    .any(|authorization| authorization.authorize_payer);
+            if auto_sponsor
+                && let [owner] = owners.as_slice()
+                && (self.wallet.is_multisig_account(owner)
+                    || snapshots
+                        .get(owner)
+                        .and_then(Option::as_ref)
+                        .is_some_and(|account| account.bitmap().raw().count_ones() > 1))
+            {
+                plan = SigningPlan::without_default_payer()
+                    .authorize(AccountAuthorization::new(*owner, vec![0]).with_payer());
+            }
             let prepared = self
                 .wallet
-                .prepare_signing_plan_for_any_signers(plan, &snapshots, &any_signers, sponsored)
+                .prepare_signing_plan_for_any_signers(
+                    plan,
+                    &snapshots,
+                    &any_signers,
+                    typed_payment == Some(GasPayment::Sponsored),
+                )
                 .map_err(wallet_error)?;
             if let Some(vote) = vote.as_ref().filter(|vote| vote.cosign) {
                 self.wallet.sign_voted_transaction_with_plan(
@@ -141,7 +149,11 @@ impl<R: AccountResolver> TerminalTxFiller for WalletFiller<R> {
 }
 
 impl<R> WalletFiller<R> {
-    fn default_plan(&self, request: &TransactionRequest) -> SigningPlan {
+    fn default_plan(
+        &self,
+        request: &TransactionRequest,
+        roles: &[InstructionSigners],
+    ) -> SigningPlan {
         let wallet_owner = self.wallet.default_account();
         let payment = request.gas_payment().unwrap_or_default();
         let self_pay = request.signing_mode() == SigningMode::InstructionsOnly
@@ -157,19 +169,22 @@ impl<R> WalletFiller<R> {
         });
         let mut plan =
             default_payer.map_or_else(SigningPlan::without_default_payer, SigningPlan::new);
-        let indices = (0..request.instructions().len() as u8).collect::<Vec<_>>();
         let inferred_owner =
             if request.is_voted() && !self.wallet.is_multisig_account(&wallet_owner) {
                 self.wallet.sole_multisig_account().unwrap_or(wallet_owner)
             } else {
                 wallet_owner
             };
-        let owners = request
-            .signer_addresses()
-            .unwrap_or(std::slice::from_ref(&inferred_owner));
-        for owner in owners {
-            let mut authorization = AccountAuthorization::new(*owner, indices.clone());
-            if self_pay && owners.len() == 1 {
+        let mut by_owner = BTreeMap::<Address, Vec<u8>>::new();
+        for (index, signers) in roles.iter().enumerate() {
+            for owner in signers.owners(&inferred_owner) {
+                by_owner.entry(*owner).or_default().push(index as u8);
+            }
+        }
+        let ix_payer = self_pay && by_owner.len() == 1;
+        for (owner, indices) in by_owner {
+            let mut authorization = AccountAuthorization::new(owner, indices);
+            if ix_payer {
                 authorization = authorization.with_payer();
             }
             plan = plan.authorize(authorization);

@@ -1,5 +1,5 @@
 use super::{AccountTransport, CHAIN_ID, RecordingAccountResolver, local_signer, wallet};
-use milon_client::{WalletFiller, account, hongbao, token};
+use milon_client::{WalletFiller, account, hongbao, social, token};
 use milon_idl_core::Method;
 use milon_local_wallet::Signer as _;
 use milon_primitives::{AccountAuthorization, AccountSignature, AnySigner, Signer, SigningPlan};
@@ -50,13 +50,22 @@ async fn instruction_payer_takes_precedence_over_default_payer() {
     assert_eq!(*default_owner, payer);
     assert_eq!(default_auth.auth_bit, AccountSignature::auth_payer());
 
+    let invitation = social::AddCommunityMember {
+        admin: Signer::new(sender_address),
+        community_did: payer,
+        member: Signer::new(payer),
+    }
+    .pack()
+    .unwrap();
     let duplicate_payers = SigningPlan::without_default_payer()
         .authorize(AccountAuthorization::new(sender_address, vec![0, 1]).with_payer())
         .authorize(AccountAuthorization::new(payer, vec![0]).with_payer());
-    let error = filler
-        .fill(&provider, request(duplicate_payers))
-        .await
-        .unwrap_err();
+    let request = TransactionRequest::new(vec![invitation, transfer])
+        .unwrap()
+        .with_chain_id(CHAIN_ID)
+        .with_stamp(456)
+        .with_signing_plan(duplicate_payers);
+    let error = filler.fill(&provider, request).await.unwrap_err();
     assert!(
         error
             .to_string()
@@ -151,5 +160,40 @@ async fn vote_batch_rejects_sponsor_fallback_for_another_instruction() {
     assert_eq!(
         tx.signatures()[1].1.auth_bit,
         AccountSignature::auth_ix_and_payer(1)
+    );
+}
+
+#[tokio::test]
+async fn raw_account_creation_rejects_an_extra_business_signature() {
+    let (wallet, payer_key) = wallet();
+    let payer = wallet.default_account();
+    let filler = WalletFiller::with_resolver(wallet, RecordingAccountResolver::default());
+    let client = RpcClient::builder().transport(AccountTransport::default(), false);
+    let provider = ProviderBuilder::new().connect_client(client);
+    let create = account::EnsureAccount {
+        owner_pk: payer_key,
+    }
+    .pack()
+    .unwrap();
+    let request = TransactionRequest::new(vec![create])
+        .unwrap()
+        .with_chain_id(CHAIN_ID)
+        .with_stamp(456);
+    let filled = filler.fill(&provider, request.clone()).await.unwrap();
+    assert_eq!(
+        filled.as_transaction().unwrap().signatures()[0].1.auth_bit,
+        AccountSignature::auth_payer()
+    );
+
+    let plan =
+        SigningPlan::new(payer).authorize(AccountAuthorization::new(payer, vec![0]).with_payer());
+    let error = filler
+        .fill(&provider, request.with_signing_plan(plan))
+        .await
+        .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("business signers of instruction 0")
     );
 }

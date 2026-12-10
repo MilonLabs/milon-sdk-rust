@@ -173,18 +173,18 @@ impl LocalWallet {
 
     /// Resolves a plan allowing partial signatures only for the listed AnySigner accounts.
     ///
-    /// When an application sponsors a method, select one current member per AnySigner role.
+    /// When one member is sufficient, select a single current member per AnySigner role.
     pub fn prepare_signing_plan_for_any_signers(
         &self,
         plan: SigningPlan,
         snapshots: &BTreeMap<Address, Option<AccountSigners>>,
         any_signers: &[Address],
-        sponsored: bool,
+        single_member: bool,
     ) -> Result<PreparedSigningPlan> {
         self.prepare_plan(plan, snapshots, |owner| {
             if !any_signers.contains(owner) {
                 SignerSelection::FullThreshold
-            } else if sponsored {
+            } else if single_member {
                 SignerSelection::SingleMember
             } else {
                 SignerSelection::AvailableWeight

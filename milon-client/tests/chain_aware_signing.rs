@@ -240,7 +240,7 @@ async fn submit_rejects_a_threshold_that_requires_an_unavailable_signer() {
 }
 
 #[tokio::test]
-async fn sponsored_claim_selects_only_one_current_multisig_member() {
+async fn multisig_hongbao_claim_self_pays_with_one_current_member() {
     use milon_client::{MethodProvider, hongbao};
     use milon_primitives::{AccountSignature, AnySigner};
 
@@ -272,9 +272,42 @@ async fn sponsored_claim_selects_only_one_current_multisig_member() {
         panic!("expected only the claimant's authorization");
     };
     assert_eq!(*signer, owner);
-    assert_eq!(signature.auth_bit, AccountSignature::auth_ix(0));
+    assert_eq!(signature.auth_bit, AccountSignature::auth_ix_and_payer(0));
     assert_eq!(signature.sig_bit, Bitmap64::from_raw(1 << 9));
     assert_eq!(signature.signatures.len(), 1);
+}
+
+#[tokio::test]
+async fn sponsor_rejects_account_authorization_that_needs_two_members() {
+    use milon_client::token;
+    use milon_local_wallet::{AccountAuthorization, SigningPlan};
+    use milon_primitives::Signer as ChainSigner;
+    use milon_provider::TransactionRequest;
+
+    let (wallet, owner) = multisig_wallet();
+    let transport = ChainAwareTransport::default().with_signer_results(vec![Ok((
+        account::Account {
+            bitmap: Bitmap64::from_raw(3),
+            weight: 2,
+            threshold: 2,
+            last_modified_block: 0,
+        },
+        vec![(ed25519_identity(7), 0, 1), (ed25519_identity(8), 1, 1)],
+    ))]);
+    let submitted = Arc::clone(&transport.submitted);
+    let client = RpcClient::builder().transport(transport, false);
+    let provider = ProviderBuilder::new().wallet(wallet).connect_client(client);
+    let plan =
+        SigningPlan::without_default_payer().authorize(AccountAuthorization::new(owner, vec![0]));
+    let request = TransactionRequest::from_method(token::ClaimFaucet {
+        claimer: ChainSigner::new(owner),
+    })
+    .unwrap()
+    .with_signing_plan(plan);
+
+    let error = provider.send_transaction(request).await.unwrap_err();
+    assert!(error.to_string().contains("one current signature"));
+    assert!(submitted.lock().unwrap().is_empty());
 }
 
 #[tokio::test]
