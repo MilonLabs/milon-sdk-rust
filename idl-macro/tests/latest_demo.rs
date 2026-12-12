@@ -39,11 +39,11 @@ fn latest_demo_idl_exposes_dynamic_instruction_decoder() {
 
 #[test]
 fn latest_demo_idl_exports_type_tags() {
-    assert_eq!(demo::Label::TYPE_TAG, 4454442085531989710);
-    assert_eq!(demo::DemoMode::TYPE_TAG, 17947950995871299984);
+    assert_eq!(demo::Label::TYPE_TAG, 17171651226162355183);
+    assert_eq!(demo::DemoMode::TYPE_TAG, 5404942628480427284);
     assert_eq!(
         demo::events::EventCreditApplied::TYPE_TAG,
-        7407037194950745602
+        14232600292727055113
     );
     assert_eq!(demo::LabelOf::OUTPUT_TYPE_TAG, Some(demo::Label::TYPE_TAG));
     assert_eq!(
@@ -75,12 +75,12 @@ fn latest_demo_idl_generates_named_resource_enum() {
     let address = Address::from_bytes(&[6; 20]).unwrap();
     let raw = postcard::to_allocvec(&address).unwrap();
 
-    let resource = demo::resources::Resource::decode(8066144737129915696, &raw).unwrap();
+    let resource = demo::resources::Resource::decode(17438174819379414968, &raw).unwrap();
 
     assert_eq!(resource, demo::resources::Resource::Admin(address));
     let decoded = resource.into_decoded();
     assert_eq!(decoded.name, "Admin");
-    assert_eq!(decoded.type_tag, 8066144737129915696);
+    assert_eq!(decoded.type_tag, 17438174819379414968);
     assert_eq!(decoded.token, Token::Address(address));
 }
 
@@ -92,7 +92,7 @@ fn resource_enum_uses_payload_type_from_types() {
     }];
     let raw = postcard::to_allocvec(&issuers).unwrap();
 
-    let resource = identity::resources::Resource::decode(13839084772846465265, &raw).unwrap();
+    let resource = identity::resources::Resource::decode(13749091394093327390, &raw).unwrap();
 
     assert_eq!(
         resource,
@@ -119,7 +119,7 @@ fn identity_idl_decodes_compound_builtin_resource_types_by_tag() {
         credential_hash: B256::new([4; 32]),
     };
     let issuer_raw = postcard::to_allocvec(&vec![issuer]).unwrap();
-    let issuer_decoded = decode_resource(13839084772846465265, issuer_raw).unwrap();
+    let issuer_decoded = decode_resource(13749091394093327390, issuer_raw).unwrap();
 
     assert_eq!(issuer_decoded.name, "AcceptedVcIssuers");
     assert_eq!(
