@@ -1,5 +1,5 @@
 use crate::{
-    commission, demo, dex, funds, hongbao, identity, idl_core,
+    bridge, commission, demo, dex, funds, hongbao, identity, idl_core,
     idls::{account, nft, randomness_demo, token},
     lucky_box, randomness, sftoken, social, staking, system, validator,
 };
@@ -21,6 +21,7 @@ pub fn get_app_err(err_code: u16) -> idl_core::Result<IdlError> {
     let app_id = app_id as u8;
     let name = match app_id {
         account::APP_ID => account::app_error_name(err_code),
+        bridge::APP_ID => bridge::app_error_name(err_code),
         commission::APP_ID => commission::app_error_name(err_code),
         // Application 254 is shared by demo and randomness_demo. Prefer the
         // canonical demo error name, then use randomness_demo for unlisted codes.

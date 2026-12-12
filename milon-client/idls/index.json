@@ -61,6 +61,11 @@
       "name": "commission"
     },
     {
+      "app_id": 14,
+      "idl": "./bridge.idl.json",
+      "name": "bridge"
+    },
+    {
       "app_id": 254,
       "idl": "./demo.idl.json",
       "name": "demo"

@@ -1,0 +1,1956 @@
+{
+  "metadata": {
+    "app_id": 14,
+    "name": "bridge",
+    "description": "Milon bridge app IDL"
+  },
+  "instructions": [
+    {
+      "args": [
+        {
+          "name": "node",
+          "role": "signer",
+          "type": "Signer"
+        },
+        {
+          "name": "domain",
+          "role": "input",
+          "type": "B256"
+        },
+        {
+          "name": "reviews",
+          "role": "input",
+          "type": "vec<DepositReview>"
+        },
+        {
+          "name": "epoch",
+          "role": "input",
+          "type": "u64"
+        },
+        {
+          "name": "approvals",
+          "role": "input",
+          "type": "vec<Approval>"
+        }
+      ],
+      "discriminator": 52743,
+      "handler": "review_deposit",
+      "kind": "entry",
+      "name": "ReviewDeposit"
+    },
+    {
+      "args": [
+        {
+          "name": "holder",
+          "role": "signer",
+          "type": "Signer"
+        },
+        {
+          "name": "requests",
+          "role": "input",
+          "type": "vec<RefundRequest>"
+        }
+      ],
+      "discriminator": 3606,
+      "handler": "request_refund",
+      "kind": "entry",
+      "name": "RequestRefund"
+    },
+    {
+      "args": [
+        {
+          "name": "node",
+          "role": "signer",
+          "type": "Signer"
+        },
+        {
+          "name": "domain",
+          "role": "input",
+          "type": "B256"
+        },
+        {
+          "name": "results",
+          "role": "input",
+          "type": "vec<RefundResult>"
+        },
+        {
+          "name": "epoch",
+          "role": "input",
+          "type": "u64"
+        },
+        {
+          "name": "approvals",
+          "role": "input",
+          "type": "vec<Approval>"
+        }
+      ],
+      "discriminator": 59144,
+      "handler": "settle_refund",
+      "kind": "entry",
+      "name": "SettleRefund"
+    },
+    {
+      "args": [
+        {
+          "name": "node",
+          "role": "signer",
+          "type": "Signer"
+        },
+        {
+          "name": "epoch",
+          "role": "input",
+          "type": "u64"
+        },
+        {
+          "name": "public_key",
+          "role": "input",
+          "type": "bytes"
+        },
+        {
+          "name": "pop",
+          "role": "input",
+          "type": "bytes"
+        }
+      ],
+      "discriminator": 45221,
+      "handler": "register_bridge_key",
+      "kind": "entry",
+      "name": "RegisterBridgeKey"
+    },
+    {
+      "args": [
+        {
+          "name": "holder",
+          "role": "signer",
+          "type": "Signer"
+        },
+        {
+          "name": "intents",
+          "role": "input",
+          "type": "vec<WithdrawalIntent>"
+        }
+      ],
+      "discriminator": 5019,
+      "handler": "request_withdrawal",
+      "kind": "entry",
+      "name": "RequestWithdrawal"
+    },
+    {
+      "args": [
+        {
+          "name": "node",
+          "role": "signer",
+          "type": "Signer"
+        },
+        {
+          "name": "domain",
+          "role": "input",
+          "type": "B256"
+        },
+        {
+          "name": "results",
+          "role": "input",
+          "type": "vec<WithdrawalResult>"
+        },
+        {
+          "name": "epoch",
+          "role": "input",
+          "type": "u64"
+        },
+        {
+          "name": "approvals",
+          "role": "input",
+          "type": "vec<Approval>"
+        }
+      ],
+      "discriminator": 39765,
+      "handler": "settle_withdrawal",
+      "kind": "entry",
+      "name": "SettleWithdrawal"
+    },
+    {
+      "args": [],
+      "discriminator": 2241,
+      "handler": "get_config_nonce",
+      "kind": "view",
+      "name": "GetConfigNonce",
+      "returns": {
+        "type": "u64"
+      }
+    },
+    {
+      "args": [],
+      "discriminator": 38470,
+      "handler": "get_current_epoch",
+      "kind": "view",
+      "name": "GetCurrentEpoch",
+      "returns": {
+        "type": "u64"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "offset",
+          "role": "input",
+          "type": "u32"
+        },
+        {
+          "name": "limit",
+          "role": "input",
+          "type": "u32"
+        }
+      ],
+      "discriminator": 41547,
+      "handler": "list_endpoints",
+      "kind": "view",
+      "name": "ListEndpoints",
+      "returns": {
+        "type": "vec<B256>"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "domain",
+          "role": "input",
+          "type": "B256"
+        }
+      ],
+      "discriminator": 49578,
+      "handler": "get_endpoint",
+      "kind": "view",
+      "name": "GetEndpoint",
+      "returns": {
+        "type": "option<FactoryEndpoint>"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "epoch",
+          "role": "input",
+          "type": "u64"
+        }
+      ],
+      "discriminator": 33196,
+      "handler": "get_committee",
+      "kind": "view",
+      "name": "GetCommittee",
+      "returns": {
+        "type": "option<Committee>"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "id",
+          "role": "input",
+          "type": "B256"
+        },
+        {
+          "name": "version",
+          "role": "input",
+          "type": "u8"
+        }
+      ],
+      "discriminator": 34380,
+      "handler": "get_route",
+      "kind": "view",
+      "name": "GetRoute",
+      "returns": {
+        "type": "option<FactoryRoute>"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "id",
+          "role": "input",
+          "type": "B256"
+        }
+      ],
+      "discriminator": 51,
+      "handler": "get_route_version",
+      "kind": "view",
+      "name": "GetRouteVersion",
+      "returns": {
+        "type": "u8"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "domain",
+          "role": "input",
+          "type": "B256"
+        },
+        {
+          "name": "offset",
+          "role": "input",
+          "type": "u64"
+        },
+        {
+          "name": "limit",
+          "role": "input",
+          "type": "u32"
+        }
+      ],
+      "discriminator": 1885,
+      "handler": "list_routes",
+      "kind": "view",
+      "name": "ListRoutes",
+      "returns": {
+        "type": "vec<ListedRoute>"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "domain",
+          "role": "input",
+          "type": "B256"
+        },
+        {
+          "name": "seq",
+          "role": "input",
+          "type": "u64"
+        }
+      ],
+      "discriminator": 23557,
+      "handler": "get_config",
+      "kind": "view",
+      "name": "GetConfig",
+      "returns": {
+        "type": "option<ConfigRecord>"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "epoch",
+          "role": "input",
+          "type": "u64"
+        },
+        {
+          "name": "key_ref",
+          "role": "input",
+          "type": "B256"
+        }
+      ],
+      "discriminator": 49150,
+      "handler": "get_registered_member",
+      "kind": "view",
+      "name": "GetRegisteredMember",
+      "returns": {
+        "type": "option<BridgeMember>"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "domain",
+          "role": "input",
+          "type": "B256"
+        },
+        {
+          "name": "asset",
+          "role": "input",
+          "type": "array<u8;20>"
+        }
+      ],
+      "discriminator": 4530,
+      "handler": "get_route_authority",
+      "kind": "view",
+      "name": "GetRouteAuthority",
+      "returns": {
+        "type": "Address"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "domain",
+          "role": "input",
+          "type": "B256"
+        },
+        {
+          "name": "owner",
+          "role": "input",
+          "type": "Address"
+        }
+      ],
+      "discriminator": 7581,
+      "handler": "predict_receiver",
+      "kind": "view",
+      "name": "PredictReceiver",
+      "returns": {
+        "type": "array<u8;20>"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "id",
+          "role": "input",
+          "type": "B256"
+        }
+      ],
+      "discriminator": 62231,
+      "handler": "get_reviewed_deposit",
+      "kind": "view",
+      "name": "GetReviewedDeposit",
+      "returns": {
+        "type": "option<ReviewedDeposit>"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "route_id",
+          "role": "input",
+          "type": "B256"
+        },
+        {
+          "name": "receiver",
+          "role": "input",
+          "type": "array<u8;20>"
+        }
+      ],
+      "discriminator": 20721,
+      "handler": "get_reserve",
+      "kind": "view",
+      "name": "GetReserve",
+      "returns": {
+        "type": "option<ReserveEntry>"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "route_id",
+          "role": "input",
+          "type": "B256"
+        },
+        {
+          "name": "offset",
+          "role": "input",
+          "type": "u64"
+        },
+        {
+          "name": "limit",
+          "role": "input",
+          "type": "u32"
+        }
+      ],
+      "discriminator": 63734,
+      "handler": "list_reserves",
+      "kind": "view",
+      "name": "ListReserves",
+      "returns": {
+        "type": "ReservePage"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "route_id",
+          "role": "input",
+          "type": "B256"
+        }
+      ],
+      "discriminator": 56278,
+      "handler": "get_vault_reserve",
+      "kind": "view",
+      "name": "GetVaultReserve",
+      "returns": {
+        "type": "VaultReserve"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "id",
+          "role": "input",
+          "type": "B256"
+        }
+      ],
+      "discriminator": 7128,
+      "handler": "get_withdrawal",
+      "kind": "view",
+      "name": "GetWithdrawal",
+      "returns": {
+        "type": "option<Withdrawal>"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "holder",
+          "role": "input",
+          "type": "Address"
+        }
+      ],
+      "discriminator": 44472,
+      "handler": "get_withdrawal_nonce",
+      "kind": "view",
+      "name": "GetWithdrawalNonce",
+      "returns": {
+        "type": "u64"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "holder",
+          "role": "input",
+          "type": "Address"
+        },
+        {
+          "name": "nonce",
+          "role": "input",
+          "type": "u64"
+        }
+      ],
+      "discriminator": 59532,
+      "handler": "get_withdrawal_by_nonce",
+      "kind": "view",
+      "name": "GetWithdrawalByNonce",
+      "returns": {
+        "type": "option<Withdrawal>"
+      }
+    }
+  ],
+  "types": [
+    {
+      "kind": "enum",
+      "name": "BridgeChange",
+      "typeTag": 17278177888159272644,
+      "variants": [
+        {
+          "fields": [
+            {
+              "name": "epoch",
+              "type": "u64"
+            },
+            {
+              "name": "refs",
+              "type": "vec<B256>"
+            }
+          ],
+          "kind": "struct",
+          "name": "Committee"
+        },
+        {
+          "fields": [
+            {
+              "name": "0",
+              "type": "FactorySpec"
+            }
+          ],
+          "kind": "tuple",
+          "name": "Endpoint"
+        },
+        {
+          "fields": [
+            {
+              "name": "0",
+              "type": "FactoryRoute"
+            }
+          ],
+          "kind": "tuple",
+          "name": "Route"
+        },
+        {
+          "fields": [
+            {
+              "name": "domain",
+              "type": "B256"
+            },
+            {
+              "name": "paused",
+              "type": "bool"
+            }
+          ],
+          "kind": "struct",
+          "name": "Pause"
+        },
+        {
+          "fields": [
+            {
+              "name": "domain",
+              "type": "B256"
+            },
+            {
+              "name": "seq",
+              "type": "u64"
+            },
+            {
+              "name": "commit",
+              "type": "B256"
+            },
+            {
+              "name": "location",
+              "type": "EvmLocation"
+            }
+          ],
+          "kind": "struct",
+          "name": "FactorySynced"
+        }
+      ]
+    },
+    {
+      "fields": [
+        {
+          "name": "tail",
+          "type": "u64"
+        },
+        {
+          "name": "last",
+          "type": "u64"
+        }
+      ],
+      "kind": "struct",
+      "name": "ReserveQueueTail",
+      "typeTag": 7503487799441904855
+    },
+    {
+      "fields": [
+        {
+          "name": "receiver",
+          "type": "array<u8;20>"
+        },
+        {
+          "name": "previous",
+          "type": "u64"
+        },
+        {
+          "name": "next",
+          "type": "u64"
+        }
+      ],
+      "kind": "struct",
+      "name": "ReserveQueueEntry",
+      "typeTag": 15819413727187072999
+    },
+    {
+      "fields": [
+        {
+          "name": "key_ref",
+          "type": "B256"
+        },
+        {
+          "name": "signature",
+          "type": "bytes"
+        }
+      ],
+      "kind": "struct",
+      "name": "Approval",
+      "typeTag": 9175251538628342653
+    },
+    {
+      "fields": [
+        {
+          "name": "validator",
+          "type": "B256"
+        },
+        {
+          "name": "key_ref",
+          "type": "B256"
+        },
+        {
+          "name": "public_key",
+          "type": "bytes"
+        }
+      ],
+      "kind": "struct",
+      "name": "BridgeMember",
+      "typeTag": 201748602247215501
+    },
+    {
+      "fields": [
+        {
+          "name": "epoch",
+          "type": "u64"
+        },
+        {
+          "name": "height",
+          "type": "u64"
+        },
+        {
+          "name": "block_hash",
+          "type": "B256"
+        },
+        {
+          "name": "validator_set_hash",
+          "type": "B256"
+        },
+        {
+          "name": "members",
+          "type": "vec<BridgeMember>"
+        },
+        {
+          "name": "threshold",
+          "type": "u8"
+        },
+        {
+          "name": "algorithm_version",
+          "type": "u8"
+        }
+      ],
+      "kind": "struct",
+      "name": "Committee",
+      "typeTag": 11890973024125107359
+    },
+    {
+      "fields": [
+        {
+          "name": "domain",
+          "type": "B256"
+        },
+        {
+          "name": "seq",
+          "type": "u64"
+        },
+        {
+          "name": "prev_commit",
+          "type": "B256"
+        },
+        {
+          "name": "commit",
+          "type": "B256"
+        },
+        {
+          "name": "op",
+          "type": "u8"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        },
+        {
+          "name": "height",
+          "type": "u64"
+        }
+      ],
+      "kind": "struct",
+      "name": "ConfigRecord",
+      "typeTag": 16053093837065101797
+    },
+    {
+      "fields": [
+        {
+          "name": "height",
+          "type": "u64"
+        },
+        {
+          "name": "block_hash",
+          "type": "B256"
+        },
+        {
+          "name": "tx_hash",
+          "type": "B256"
+        },
+        {
+          "name": "log_index",
+          "type": "u32"
+        }
+      ],
+      "kind": "struct",
+      "name": "EvmLocation",
+      "typeTag": 3339948975333356087
+    },
+    {
+      "fields": [
+        {
+          "name": "bridge_id",
+          "type": "B256"
+        },
+        {
+          "name": "evm_genesis",
+          "type": "B256"
+        },
+        {
+          "name": "chain_id",
+          "type": "B256"
+        },
+        {
+          "name": "factory",
+          "type": "array<u8;20>"
+        },
+        {
+          "name": "factory_code_hash",
+          "type": "B256"
+        },
+        {
+          "name": "vault",
+          "type": "array<u8;20>"
+        },
+        {
+          "name": "vault_code_hash",
+          "type": "B256"
+        },
+        {
+          "name": "verifier",
+          "type": "array<u8;20>"
+        },
+        {
+          "name": "verifier_code_hash",
+          "type": "B256"
+        },
+        {
+          "name": "init_code_hash",
+          "type": "B256"
+        },
+        {
+          "name": "receiver_code_hash",
+          "type": "B256"
+        },
+        {
+          "name": "start_height",
+          "type": "u64"
+        },
+        {
+          "name": "finality_policy",
+          "type": "bytes"
+        }
+      ],
+      "kind": "struct",
+      "name": "FactorySpec",
+      "typeTag": 12863490559226584339
+    },
+    {
+      "fields": [
+        {
+          "name": "domain",
+          "type": "B256"
+        },
+        {
+          "name": "spec",
+          "type": "FactorySpec"
+        },
+        {
+          "name": "epoch",
+          "type": "u64"
+        },
+        {
+          "name": "seq",
+          "type": "u64"
+        },
+        {
+          "name": "commit",
+          "type": "B256"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        },
+        {
+          "name": "confirmed_seq",
+          "type": "u64"
+        },
+        {
+          "name": "resume_seq",
+          "type": "u64"
+        }
+      ],
+      "kind": "struct",
+      "name": "FactoryEndpoint",
+      "typeTag": 13241279540103722121
+    },
+    {
+      "fields": [
+        {
+          "name": "domain",
+          "type": "B256"
+        },
+        {
+          "name": "asset",
+          "type": "array<u8;20>"
+        },
+        {
+          "name": "token",
+          "type": "Address"
+        },
+        {
+          "name": "version",
+          "type": "u8"
+        },
+        {
+          "name": "evm_decimals",
+          "type": "u8"
+        },
+        {
+          "name": "milon_decimals",
+          "type": "u8"
+        },
+        {
+          "name": "deposit_threshold",
+          "type": "B256"
+        },
+        {
+          "name": "withdraw_fee_bps",
+          "type": "u16"
+        },
+        {
+          "name": "max_inputs",
+          "type": "u8"
+        },
+        {
+          "name": "deposits_open",
+          "type": "bool"
+        },
+        {
+          "name": "withdrawals_open",
+          "type": "bool"
+        }
+      ],
+      "kind": "struct",
+      "name": "FactoryRoute",
+      "typeTag": 159073582968260933
+    },
+    {
+      "fields": [
+        {
+          "name": "route_id",
+          "type": "B256"
+        },
+        {
+          "name": "route",
+          "type": "FactoryRoute"
+        }
+      ],
+      "kind": "struct",
+      "name": "ListedRoute",
+      "typeTag": 9715282083897024880
+    },
+    {
+      "fields": [
+        {
+          "name": "owner",
+          "type": "Address"
+        },
+        {
+          "name": "balance",
+          "type": "B256"
+        },
+        {
+          "name": "reserved",
+          "type": "B256"
+        },
+        {
+          "name": "lock_id",
+          "type": "B256"
+        },
+        {
+          "name": "ticket",
+          "type": "u64"
+        }
+      ],
+      "kind": "struct",
+      "name": "ReceiverLiquidity",
+      "typeTag": 8011727709721767997
+    },
+    {
+      "fields": [
+        {
+          "name": "pending",
+          "type": "B256"
+        },
+        {
+          "name": "vault_pending",
+          "type": "B256"
+        },
+        {
+          "name": "refundable",
+          "type": "B256"
+        },
+        {
+          "name": "last_deposit_id",
+          "type": "B256"
+        },
+        {
+          "name": "sweeps",
+          "type": "u32"
+        },
+        {
+          "name": "last_sweep",
+          "type": "EvmLocation"
+        }
+      ],
+      "kind": "struct",
+      "name": "ReceiverDeposits",
+      "typeTag": 2432128046586592972
+    },
+    {
+      "fields": [
+        {
+          "name": "owner",
+          "type": "Address"
+        },
+        {
+          "name": "balance",
+          "type": "B256"
+        },
+        {
+          "name": "pending",
+          "type": "B256"
+        },
+        {
+          "name": "vault_pending",
+          "type": "B256"
+        },
+        {
+          "name": "refundable",
+          "type": "B256"
+        },
+        {
+          "name": "reserved",
+          "type": "B256"
+        },
+        {
+          "name": "lock_id",
+          "type": "B256"
+        },
+        {
+          "name": "ticket",
+          "type": "u64"
+        },
+        {
+          "name": "last_deposit_id",
+          "type": "B256"
+        },
+        {
+          "name": "sweeps",
+          "type": "u32"
+        },
+        {
+          "name": "last_sweep",
+          "type": "EvmLocation"
+        }
+      ],
+      "kind": "struct",
+      "name": "Reserve",
+      "typeTag": 14902934129536188346
+    },
+    {
+      "fields": [
+        {
+          "name": "receiver",
+          "type": "array<u8;20>"
+        },
+        {
+          "name": "reserve",
+          "type": "Reserve"
+        },
+        {
+          "name": "available",
+          "type": "B256"
+        }
+      ],
+      "kind": "struct",
+      "name": "ReserveEntry",
+      "typeTag": 6266238877905724626
+    },
+    {
+      "fields": [
+        {
+          "name": "entries",
+          "type": "vec<ReserveEntry>"
+        },
+        {
+          "name": "next_offset",
+          "type": "option<u64>"
+        }
+      ],
+      "kind": "struct",
+      "name": "ReservePage",
+      "typeTag": 6297966009388941377
+    },
+    {
+      "fields": [
+        {
+          "name": "balance",
+          "type": "B256"
+        },
+        {
+          "name": "reserved",
+          "type": "B256"
+        }
+      ],
+      "kind": "struct",
+      "name": "VaultLiquidity",
+      "typeTag": 6309402173378721938
+    },
+    {
+      "fields": [
+        {
+          "name": "balance",
+          "type": "B256"
+        },
+        {
+          "name": "reserved",
+          "type": "B256"
+        },
+        {
+          "name": "refundable",
+          "type": "B256"
+        }
+      ],
+      "kind": "struct",
+      "name": "VaultReserve",
+      "typeTag": 13265161492985470438
+    },
+    {
+      "fields": [
+        {
+          "name": "owner",
+          "type": "Address"
+        },
+        {
+          "name": "backed",
+          "type": "B256"
+        },
+        {
+          "name": "take",
+          "type": "B256"
+        }
+      ],
+      "kind": "struct",
+      "name": "Source",
+      "typeTag": 16222823499107684779
+    },
+    {
+      "fields": [
+        {
+          "name": "route_id",
+          "type": "B256"
+        },
+        {
+          "name": "version",
+          "type": "u8"
+        },
+        {
+          "name": "owner",
+          "type": "Address"
+        },
+        {
+          "name": "previous_deposit_id",
+          "type": "B256"
+        },
+        {
+          "name": "last_sender",
+          "type": "array<u8;20>"
+        },
+        {
+          "name": "amount",
+          "type": "B256"
+        },
+        {
+          "name": "last_transfer",
+          "type": "EvmLocation"
+        },
+        {
+          "name": "rejected",
+          "type": "bool"
+        },
+        {
+          "name": "vault_amount",
+          "type": "B256"
+        },
+        {
+          "name": "sweep_count",
+          "type": "u32"
+        }
+      ],
+      "kind": "struct",
+      "name": "DepositReview",
+      "typeTag": 16685032834766405516
+    },
+    {
+      "fields": [
+        {
+          "name": "review",
+          "type": "DepositReview"
+        },
+        {
+          "name": "receiver",
+          "type": "array<u8;20>"
+        }
+      ],
+      "kind": "struct",
+      "name": "DepositAudit",
+      "typeTag": 3247913375954844295
+    },
+    {
+      "fields": [
+        {
+          "name": "review",
+          "type": "DepositReview"
+        },
+        {
+          "name": "receiver",
+          "type": "array<u8;20>"
+        },
+        {
+          "name": "refund",
+          "type": "Refund"
+        }
+      ],
+      "kind": "struct",
+      "name": "ReviewedDeposit",
+      "typeTag": 4515220609616376203
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "B256"
+        },
+        {
+          "name": "attempt",
+          "type": "u32"
+        },
+        {
+          "name": "recipient",
+          "type": "array<u8;20>"
+        },
+        {
+          "name": "vault_amount",
+          "type": "B256"
+        },
+        {
+          "name": "outcome",
+          "type": "u8"
+        },
+        {
+          "name": "location",
+          "type": "EvmLocation"
+        },
+        {
+          "name": "swept",
+          "type": "B256"
+        }
+      ],
+      "kind": "struct",
+      "name": "Refund",
+      "typeTag": 17897029882385882564
+    },
+    {
+      "fields": [
+        {
+          "name": "deposit_id",
+          "type": "B256"
+        },
+        {
+          "name": "recipient",
+          "type": "array<u8;20>"
+        }
+      ],
+      "kind": "struct",
+      "name": "RefundRequest",
+      "typeTag": 13303394043230962621
+    },
+    {
+      "fields": [
+        {
+          "name": "deposit_id",
+          "type": "B256"
+        },
+        {
+          "name": "attempt",
+          "type": "u32"
+        },
+        {
+          "name": "outcome",
+          "type": "u8"
+        },
+        {
+          "name": "location",
+          "type": "EvmLocation"
+        },
+        {
+          "name": "swept",
+          "type": "B256"
+        }
+      ],
+      "kind": "struct",
+      "name": "RefundResult",
+      "typeTag": 17981520508476688157
+    },
+    {
+      "fields": [
+        {
+          "name": "route_id",
+          "type": "B256"
+        },
+        {
+          "name": "version",
+          "type": "u8"
+        },
+        {
+          "name": "recipient",
+          "type": "array<u8;20>"
+        },
+        {
+          "name": "gross",
+          "type": "u64"
+        },
+        {
+          "name": "client_nonce",
+          "type": "u64"
+        },
+        {
+          "name": "sources",
+          "type": "vec<Source>"
+        },
+        {
+          "name": "treasury_take",
+          "type": "B256"
+        },
+        {
+          "name": "promoter",
+          "type": "Address"
+        }
+      ],
+      "kind": "struct",
+      "name": "WithdrawalIntent",
+      "typeTag": 6452993898653332383
+    },
+    {
+      "fields": [
+        {
+          "name": "intent",
+          "type": "WithdrawalIntent"
+        },
+        {
+          "name": "holder",
+          "type": "Address"
+        },
+        {
+          "name": "domain",
+          "type": "B256"
+        },
+        {
+          "name": "fee",
+          "type": "u64"
+        },
+        {
+          "name": "net",
+          "type": "u64"
+        },
+        {
+          "name": "evm_net",
+          "type": "B256"
+        },
+        {
+          "name": "plan_hash",
+          "type": "B256"
+        },
+        {
+          "name": "payout_payload_hash",
+          "type": "B256"
+        },
+        {
+          "name": "fee_sequence",
+          "type": "option<u32>"
+        }
+      ],
+      "kind": "struct",
+      "name": "WithdrawalReservation",
+      "typeTag": 10074111300787206269
+    },
+    {
+      "fields": [
+        {
+          "name": "outcome",
+          "type": "u8"
+        },
+        {
+          "name": "location",
+          "type": "EvmLocation"
+        },
+        {
+          "name": "swept",
+          "type": "vec<B256>"
+        }
+      ],
+      "kind": "struct",
+      "name": "WithdrawalSettlement",
+      "typeTag": 2899693909548104302
+    },
+    {
+      "fields": [
+        {
+          "name": "intent",
+          "type": "WithdrawalIntent"
+        },
+        {
+          "name": "holder",
+          "type": "Address"
+        },
+        {
+          "name": "domain",
+          "type": "B256"
+        },
+        {
+          "name": "fee",
+          "type": "u64"
+        },
+        {
+          "name": "net",
+          "type": "u64"
+        },
+        {
+          "name": "evm_net",
+          "type": "B256"
+        },
+        {
+          "name": "plan_hash",
+          "type": "B256"
+        },
+        {
+          "name": "payout_payload_hash",
+          "type": "B256"
+        },
+        {
+          "name": "fee_sequence",
+          "type": "option<u32>"
+        },
+        {
+          "name": "outcome",
+          "type": "u8"
+        },
+        {
+          "name": "location",
+          "type": "EvmLocation"
+        },
+        {
+          "name": "swept",
+          "type": "vec<B256>"
+        }
+      ],
+      "kind": "struct",
+      "name": "Withdrawal",
+      "typeTag": 7543692301914907393
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "B256"
+        },
+        {
+          "name": "outcome",
+          "type": "u8"
+        },
+        {
+          "name": "location",
+          "type": "EvmLocation"
+        },
+        {
+          "name": "swept",
+          "type": "vec<B256>"
+        }
+      ],
+      "kind": "struct",
+      "name": "WithdrawalResult",
+      "typeTag": 1258629831290878224
+    },
+    {
+      "kind": "builtin",
+      "name": "Address",
+      "typeTag": 17438174819379414968
+    },
+    {
+      "kind": "builtin",
+      "name": "B256",
+      "typeTag": 12016729314829497160
+    },
+    {
+      "kind": "builtin",
+      "name": "bool",
+      "typeTag": 14785269867199075517
+    },
+    {
+      "kind": "builtin",
+      "name": "bytes",
+      "typeTag": 10405529814227927951
+    },
+    {
+      "kind": "builtin",
+      "name": "u16",
+      "typeTag": 5558799945458185151
+    },
+    {
+      "kind": "builtin",
+      "name": "u32",
+      "typeTag": 5560783464435099345
+    },
+    {
+      "kind": "builtin",
+      "name": "u64",
+      "typeTag": 5563585020063213298
+    },
+    {
+      "kind": "builtin",
+      "name": "u8",
+      "typeTag": 631772817358541784
+    }
+  ],
+  "resources": [
+    {
+      "name": "_BridgeConfigNonce",
+      "type": "u64",
+      "typeTag": 5563585020063213298
+    },
+    {
+      "name": "_FactoryEpoch",
+      "type": "u64",
+      "typeTag": 5563585020063213298
+    },
+    {
+      "name": "_FactoryDomains",
+      "type": "vec<B256>",
+      "typeTag": 6776905913176910775
+    },
+    {
+      "name": "_FactoryCommittee",
+      "type": "Committee",
+      "typeTag": 11890973024125107359
+    },
+    {
+      "name": "_Factory",
+      "type": "FactoryEndpoint",
+      "typeTag": 13241279540103722121
+    },
+    {
+      "name": "_FactoryIdentity",
+      "type": "B256",
+      "typeTag": 12016729314829497160
+    },
+    {
+      "name": "_FactoryRouteVersion",
+      "type": "FactoryRoute",
+      "typeTag": 159073582968260933
+    },
+    {
+      "name": "_FactoryVersion",
+      "type": "u8",
+      "typeTag": 631772817358541784
+    },
+    {
+      "name": "_FactoryRouteCount",
+      "type": "u64",
+      "typeTag": 5563585020063213298
+    },
+    {
+      "name": "_FactoryRouteAt",
+      "type": "B256",
+      "typeTag": 12016729314829497160
+    },
+    {
+      "name": "_FactoryConfig",
+      "type": "ConfigRecord",
+      "typeTag": 16053093837065101797
+    },
+    {
+      "name": "_FixedRouteConfigSeq",
+      "type": "u64",
+      "typeTag": 5563585020063213298
+    },
+    {
+      "name": "_ReceiverLiquidity",
+      "type": "ReceiverLiquidity",
+      "typeTag": 8011727709721767997
+    },
+    {
+      "name": "_ReceiverDeposits",
+      "type": "ReceiverDeposits",
+      "typeTag": 2432128046586592972
+    },
+    {
+      "name": "_VaultLiquidity",
+      "type": "VaultLiquidity",
+      "typeTag": 6309402173378721938
+    },
+    {
+      "name": "_VaultPendingRefunds",
+      "type": "B256",
+      "typeTag": 12016729314829497160
+    },
+    {
+      "name": "_DepositAudit",
+      "type": "DepositAudit",
+      "typeTag": 3247913375954844295
+    },
+    {
+      "name": "_RefundAttempt",
+      "type": "Refund",
+      "typeTag": 17897029882385882564
+    },
+    {
+      "name": "_ReserveQueueHead",
+      "type": "u64",
+      "typeTag": 5563585020063213298
+    },
+    {
+      "name": "_ReserveQueueTail",
+      "type": "ReserveQueueTail",
+      "typeTag": 7503487799441904855
+    },
+    {
+      "name": "_ReserveQueueEntry",
+      "type": "ReserveQueueEntry",
+      "typeTag": 15819413727187072999
+    },
+    {
+      "name": "_WithdrawalReservation",
+      "type": "WithdrawalReservation",
+      "typeTag": 10074111300787206269
+    },
+    {
+      "name": "_WithdrawalSettlement",
+      "type": "WithdrawalSettlement",
+      "typeTag": 2899693909548104302
+    },
+    {
+      "name": "_WithdrawalNonce",
+      "type": "u64",
+      "typeTag": 5563585020063213298
+    },
+    {
+      "name": "_WithdrawalByNonce",
+      "type": "B256",
+      "typeTag": 12016729314829497160
+    },
+    {
+      "name": "_FactoryKeyOwner",
+      "type": "B256",
+      "typeTag": 14542707920151212342
+    },
+    {
+      "name": "_FactoryMember",
+      "type": "BridgeMember",
+      "typeTag": 201748602247215501
+    },
+    {
+      "name": "_FactoryValidatorEpochKey",
+      "type": "B256",
+      "typeTag": 12016729314829497160
+    }
+  ],
+  "constants": [
+    {
+      "name": "FIXED_ROUTE_CONFIG_OP",
+      "type": "u8",
+      "value": 5
+    }
+  ],
+  "events": [
+    {
+      "fields": [
+        {
+          "indexed": true,
+          "name": "route_id",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "receiver",
+          "type": "array<u8;20>"
+        },
+        {
+          "indexed": false,
+          "name": "owner",
+          "type": "Address"
+        },
+        {
+          "indexed": false,
+          "name": "height",
+          "type": "u64"
+        },
+        {
+          "indexed": false,
+          "name": "receiver_amount",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "vault_amount",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "units",
+          "type": "u64"
+        }
+      ],
+      "name": "DepositMinted",
+      "typeTag": 13488016807021468375
+    },
+    {
+      "fields": [
+        {
+          "indexed": true,
+          "name": "id",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "outcome",
+          "type": "u8"
+        },
+        {
+          "indexed": false,
+          "name": "location",
+          "type": "EvmLocation"
+        }
+      ],
+      "name": "WithdrawalSettled",
+      "typeTag": 12982973629773392400
+    },
+    {
+      "fields": [
+        {
+          "indexed": true,
+          "name": "id",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "record",
+          "type": "ReviewedDeposit"
+        }
+      ],
+      "name": "DepositReviewed",
+      "typeTag": 16268158284840608283
+    },
+    {
+      "fields": [
+        {
+          "indexed": true,
+          "name": "deposit_id",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "refund_id",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "recipient",
+          "type": "array<u8;20>"
+        },
+        {
+          "indexed": false,
+          "name": "payload_hash",
+          "type": "B256"
+        }
+      ],
+      "name": "RefundRequested",
+      "typeTag": 17869453739776987698
+    },
+    {
+      "fields": [
+        {
+          "indexed": true,
+          "name": "deposit_id",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "refund_id",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "outcome",
+          "type": "u8"
+        },
+        {
+          "indexed": false,
+          "name": "location",
+          "type": "EvmLocation"
+        },
+        {
+          "indexed": false,
+          "name": "swept",
+          "type": "B256"
+        }
+      ],
+      "name": "RefundSettled",
+      "typeTag": 14940306644759254671
+    },
+    {
+      "fields": [
+        {
+          "indexed": true,
+          "name": "domain",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "seq",
+          "type": "u64"
+        },
+        {
+          "indexed": false,
+          "name": "location",
+          "type": "EvmLocation"
+        }
+      ],
+      "name": "FactoryConfigConfirmed",
+      "typeTag": 10336445680366695509
+    },
+    {
+      "fields": [
+        {
+          "indexed": true,
+          "name": "domain",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "initial_epoch",
+          "type": "u64"
+        }
+      ],
+      "name": "EndpointRegistered",
+      "typeTag": 12271248059053502465
+    },
+    {
+      "fields": [
+        {
+          "indexed": true,
+          "name": "domain",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "seq",
+          "type": "u64"
+        },
+        {
+          "indexed": false,
+          "name": "op",
+          "type": "u8"
+        },
+        {
+          "indexed": false,
+          "name": "commit",
+          "type": "B256"
+        }
+      ],
+      "name": "ConfigQueued",
+      "typeTag": 12663323670701318339
+    },
+    {
+      "fields": [
+        {
+          "indexed": true,
+          "name": "route_id",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "domain",
+          "type": "B256"
+        },
+        {
+          "indexed": false,
+          "name": "version",
+          "type": "u8"
+        }
+      ],
+      "name": "RouteConfigured",
+      "typeTag": 15072843921512097305
+    },
+    {
+      "fields": [
+        {
+          "indexed": true,
+          "name": "epoch",
+          "type": "u64"
+        },
+        {
+          "indexed": false,
+          "name": "threshold",
+          "type": "u8"
+        }
+      ],
+      "name": "CommitteeRotated",
+      "typeTag": 4038226550563325606
+    }
+  ],
+  "errors": [
+    {
+      "code": 3584,
+      "message": "Transparent Token",
+      "name": "Token",
+      "transparent": true
+    },
+    {
+      "code": 3585,
+      "message": "bridge record does not exist",
+      "name": "NotFound"
+    },
+    {
+      "code": 3586,
+      "message": "invalid bridge configuration or noncanonical ABI",
+      "name": "InvalidConfig"
+    },
+    {
+      "code": 3587,
+      "message": "invalid signature, signing key or quorum",
+      "name": "InvalidProof"
+    },
+    {
+      "code": 3588,
+      "message": "validator is outside the active snapshot",
+      "name": "InactiveMember"
+    },
+    {
+      "code": 3589,
+      "message": "stale epoch, nonce or route version",
+      "name": "OutOfSequence"
+    },
+    {
+      "code": 3590,
+      "message": "conflicting immutable bridge record",
+      "name": "Conflict"
+    },
+    {
+      "code": 3591,
+      "message": "invalid EVM checkpoint or settlement evidence",
+      "name": "InvalidEvidence"
+    },
+    {
+      "code": 3592,
+      "message": "bridge route unavailable",
+      "name": "Closed"
+    },
+    {
+      "code": 3593,
+      "message": "invalid bridge recipient or amount",
+      "name": "InvalidPayment"
+    },
+    {
+      "code": 3594,
+      "message": "bridge configuration must match the chain ID and genesis hash",
+      "name": "WrongChain"
+    },
+    {
+      "code": 3595,
+      "message": "withdrawal token is not registered for standard fees",
+      "name": "FeeAssetUnavailable"
+    },
+    {
+      "code": 3596,
+      "message": "Transparent Funds",
+      "name": "Funds",
+      "transparent": true
+    }
+  ]
+}

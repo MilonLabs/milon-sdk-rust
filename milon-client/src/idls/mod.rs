@@ -8,6 +8,7 @@ use milon_primitives as primitives;
 use primitives::{DecodeError, SimulationReceipt, TxHistory};
 
 idl!("idls/account.idl.json");
+idl!("idls/bridge.idl.json");
 idl!("idls/commission.idl.json");
 idl!("idls/dex.idl.json");
 idl!("idls/funds.idl.json");
@@ -55,6 +56,7 @@ pub(crate) fn instruction_gas_payment(wire: &[u8]) -> idl_core::GasPayment {
     let discriminator = u16::from_le_bytes([*low, *high]);
     match *app_id {
         account::APP_ID => account::gas_payment(discriminator),
+        bridge::APP_ID => bridge::gas_payment(discriminator),
         commission::APP_ID => commission::gas_payment(discriminator),
         demo::APP_ID => demo::gas_payment(discriminator),
         dex::APP_ID => dex::gas_payment(discriminator),
@@ -83,6 +85,7 @@ pub fn decode_instruction(
     let wire = wire.as_ref();
     match wire.first().copied() {
         Some(account::APP_ID) => account::decode_decoded_instruction(wire),
+        Some(bridge::APP_ID) => bridge::decode_decoded_instruction(wire),
         Some(commission::APP_ID) => commission::decode_decoded_instruction(wire),
         Some(dex::APP_ID) => dex::decode_decoded_instruction(wire),
         Some(funds::APP_ID) => funds::decode_decoded_instruction(wire),

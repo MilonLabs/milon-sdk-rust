@@ -558,6 +558,22 @@
           "type": "Address"
         }
       ],
+      "discriminator": 47577,
+      "handler": "mapped_reserve",
+      "kind": "view",
+      "name": "MappedReserve",
+      "returns": {
+        "type": "option<B256>"
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "token",
+          "role": "input",
+          "type": "Address"
+        }
+      ],
       "discriminator": 7880,
       "handler": "metadata",
       "kind": "view",
@@ -1099,6 +1115,11 @@
       "typeTag": 7148194360195132254
     },
     {
+      "name": "_BridgeMappedReserve",
+      "type": "B256",
+      "typeTag": 12016729314829497160
+    },
+    {
       "name": "_TotalSupply",
       "type": "u64",
       "typeTag": 5563585020063213298
@@ -1466,6 +1487,11 @@
       "code": 532,
       "message": "vesting escrow invariant violated: {0:?}",
       "name": "VestingEscrowInvariantViolation"
+    },
+    {
+      "code": 533,
+      "message": "mapped supply requires the bridge and its bound reserve",
+      "name": "BridgeSupplyRestricted"
     }
   ]
 }
