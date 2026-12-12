@@ -9,6 +9,8 @@ Initial public SDK source for version `0.1.0`.
 
 ### Added
 
+- Added App 14 bridge bindings, instruction decoding and error lookup. Withdrawal reservations now carry the optional fee sequence. Updated the system and token IDLs to match the bridge-enabled chain.
+
 - Typed Milon application bindings, wire types, and transaction, receipt, and event decoders.
 - HTTP and optional gRPC access to Milon nodes, with provider APIs for queries, simulation, and submission.
 - Local wallet signing, mnemonic-based derivation, and multisignature transaction support.

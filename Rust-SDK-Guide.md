@@ -923,3 +923,9 @@ let request = TransactionRequest::new(vec![invitation])?
 Use `RemoveCommunityMembers { admin, community_did, members }` with 1–64 distinct member addresses. Pass a one-element vector for a single removal. Dissolution requires the owner to be the last member. Rebuild and re-sign pending community transactions created with the numeric-ID bindings.
 
 For `FollowSponsored`, use a transaction with no explicit payer to charge the sponsor pool. A user who unfollows can follow again through the same sponsored instruction.
+
+## Bridge withdrawal reservations
+
+Use the generated `milon_client::bridge` bindings for App 14. After the request reaches Milon finality, query `GetWithdrawal` by withdrawal ID or `GetWithdrawalByNonce` by holder and client nonce. The returned order includes `fee_sequence`. Match a nonzero fee to the Funds debit within the same transaction. Zero-fee orders have no sequence.
+
+New requests do not emit `WithdrawalReserved`. Consumers that discover orders from transaction histories should look for the first committed write of the withdrawal reservation. A successful retry can reuse an existing order. Check EVM payment and Milon settlement separately.
