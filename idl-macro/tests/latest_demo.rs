@@ -106,9 +106,7 @@ fn latest_demo_idl_decodes_builtin_address_resource_type_by_tag() {
     let raw = postcard::to_allocvec(&address).unwrap();
     let decoded = decode_resource(17438174819379414968, raw).unwrap();
 
-    // The global registry can select either the built-in decoder or the IDL
-    // resource decoder for the same wire type tag.
-    assert!(matches!(decoded.name, "Address" | "Admin"));
+    assert_eq!(decoded.name, "Address");
     assert_eq!(decoded.token, Token::Address(address));
 }
 

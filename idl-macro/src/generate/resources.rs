@@ -1,6 +1,7 @@
 //! Generates typed resources declared by an IDL document.
 
 use super::{
+    definitions::builtin_resource_name,
     ident,
     token::{rust_type_from_parent, token_from_parent_source},
 };
@@ -10,6 +11,7 @@ use quote::{format_ident, quote};
 use std::collections::HashSet;
 
 pub(super) fn generate_resources(document: &IdlDocument) -> syn::Result<TokenStream> {
+    let (unique_resources, shared_tags) = resources_by_type_tag(&document.resources);
     let variants = document
         .resources
         .iter()
@@ -33,7 +35,6 @@ pub(super) fn generate_resources(document: &IdlDocument) -> syn::Result<TokenStr
         quote!(match self { #(#type_tag_arms),* })
     };
 
-    let unique_resources = unique_resources_by_type_tag(&document.resources);
     let decode_arms = unique_resources
         .iter()
         .map(|resource| generate_decode_arm(resource, false))
@@ -42,11 +43,8 @@ pub(super) fn generate_resources(document: &IdlDocument) -> syn::Result<TokenStr
         .iter()
         .map(|resource| generate_decode_arm(resource, true))
         .collect::<syn::Result<Vec<_>>>()?;
-    let registrations = unique_resources
-        .iter()
-        .enumerate()
-        .map(|(index, resource)| generate_registration(index, resource, document))
-        .collect::<Vec<_>>();
+    let registrations = generate_registrations(document, &unique_resources, &shared_tags);
+    let tagged_resource_body = generate_tagged_resource_body(&unique_resources, &shared_tags);
 
     Ok(quote! {
         pub mod resources {
@@ -66,6 +64,7 @@ pub(super) fn generate_resources(document: &IdlDocument) -> syn::Result<TokenStr
 
             impl Resource {
                 /// Decodes a complete resource payload selected by its type tag.
+                /// A shared tag selects the first declared variant for that payload type.
                 pub fn decode(type_tag: u64, bytes: &[u8]) -> ::milon_idl_core::Result<Self> {
                     if bytes.is_empty() {
                         return Err(::milon_idl_core::Error::ResourceIsEmpty);
@@ -103,12 +102,17 @@ pub(super) fn generate_resources(document: &IdlDocument) -> syn::Result<TokenStr
                 }
             }
 
-            /// Decodes a complete resource into its dynamic representation.
+            fn into_tagged_decoded(resource: Resource) -> ::milon_idl_core::DecodedResource {
+                #tagged_resource_body
+            }
+
+            /// Decodes a complete resource by its tag, using the value type as the
+            /// name when multiple resources share the tag.
             pub fn decode_resource(
                 type_tag: u64,
                 bytes: &[u8],
             ) -> ::milon_idl_core::Result<::milon_idl_core::DecodedResource> {
-                Resource::decode(type_tag, bytes).map(Resource::into_decoded)
+                Resource::decode(type_tag, bytes).map(into_tagged_decoded)
             }
 
             /// Decodes one dynamic resource and returns the unconsumed input suffix.
@@ -117,12 +121,65 @@ pub(super) fn generate_resources(document: &IdlDocument) -> syn::Result<TokenStr
                 bytes: &[u8],
             ) -> ::milon_idl_core::Result<(::milon_idl_core::DecodedResource, &[u8])> {
                 let (resource, remaining) = Resource::decode_prefix(type_tag, bytes)?;
-                Ok((resource.into_decoded(), remaining))
+                Ok((into_tagged_decoded(resource), remaining))
             }
 
             #(#registrations)*
         }
     })
+}
+
+fn generate_tagged_resource_body(
+    resources: &[&IdlResource],
+    shared_tags: &HashSet<u64>,
+) -> TokenStream {
+    if shared_tags.is_empty() {
+        return quote!(resource.into_decoded());
+    }
+    let shared_names = resources
+        .iter()
+        .filter(|resource| shared_tags.contains(&resource.type_tag))
+        .map(|resource| {
+            let tag = resource.type_tag;
+            let name = builtin_resource_name(&resource.ty);
+            quote!(#tag => #name)
+        });
+    quote! {
+        let mut decoded = resource.into_decoded();
+        decoded.name = match decoded.type_tag {
+            #(#shared_names,)*
+            _ => decoded.name,
+        };
+        decoded
+    }
+}
+
+fn generate_registrations(
+    document: &IdlDocument,
+    resources: &[&IdlResource],
+    shared_tags: &HashSet<u64>,
+) -> Vec<TokenStream> {
+    // A built-in tag identifies a value type across applications. Only its
+    // built-in decoder should register globally, even when an app names a resource.
+    let builtin_tags: HashSet<_> = document
+        .types
+        .iter()
+        .filter(|type_def| type_def.kind == "builtin")
+        .map(|type_def| type_def.type_tag)
+        .collect();
+    resources
+        .iter()
+        .filter(|resource| !builtin_tags.contains(&resource.type_tag))
+        .enumerate()
+        .map(|(index, resource)| {
+            let name = if shared_tags.contains(&resource.type_tag) {
+                builtin_resource_name(&resource.ty)
+            } else {
+                resource_name(resource)
+            };
+            generate_registration(index, resource, document, name)
+        })
+        .collect()
 }
 
 fn generate_variant(resource: &IdlResource) -> syn::Result<TokenStream> {
@@ -169,11 +226,11 @@ fn generate_registration(
     index: usize,
     resource: &IdlResource,
     document: &IdlDocument,
+    resource_name: &str,
 ) -> TokenStream {
     let decoder = format_ident!("__decode_resource_{index}");
     let prefix_decoder = format_ident!("__decode_resource_prefix_{index}");
     let type_tag = resource.type_tag;
-    let resource_name = resource_name(resource);
     let app_name = &document.metadata.name;
     quote! {
         fn #decoder(bytes: &[u8]) -> ::milon_idl_core::Result<::milon_idl_core::DecodedResource> {
@@ -205,12 +262,18 @@ fn generate_registration(
     }
 }
 
-fn unique_resources_by_type_tag(resources: &[IdlResource]) -> Vec<&IdlResource> {
+fn resources_by_type_tag(resources: &[IdlResource]) -> (Vec<&IdlResource>, HashSet<u64>) {
     let mut seen = HashSet::with_capacity(resources.len());
-    resources
-        .iter()
-        .filter(|resource| seen.insert(resource.type_tag))
-        .collect()
+    let mut unique = Vec::new();
+    let mut shared = HashSet::new();
+    for resource in resources {
+        if seen.insert(resource.type_tag) {
+            unique.push(resource);
+        } else {
+            shared.insert(resource.type_tag);
+        }
+    }
+    (unique, shared)
 }
 
 fn resource_ident(resource: &IdlResource) -> syn::Ident {

@@ -30,18 +30,30 @@ fn official_resource_decoder_uses_generated_resource_name() {
 }
 
 #[test]
-fn system_generated_resources_decode_legacy_raw_hash32() {
+fn system_generated_resources_decode_shared_hashes_by_value_type() {
     const RAW_HASH32_TYPE_TAG: u64 = 12_016_729_314_829_497_160;
     let value = B256::new([3; 32]);
-    let encoded = postcard::to_allocvec(&value).expect("encode legacy raw hash32");
+    let encoded = postcard::to_allocvec(&value).expect("encode raw hash32");
 
     let decoded = milon_client::system::resources::decode_resource(RAW_HASH32_TYPE_TAG, &encoded)
-        .expect("decode legacy raw hash32 through generated resources");
+        .expect("decode raw hash32 through generated resources");
 
     assert_eq!(decoded.name, "B256");
     assert_eq!(decoded.type_tag, RAW_HASH32_TYPE_TAG);
+    assert_eq!(decoded.token, Token::FixedBytes(vec![3; 32]));
     assert_eq!(
-        decoded.token,
-        milon_client::idl_core::Token::FixedBytes(vec![3; 32])
+        milon_client::decode_resource(RAW_HASH32_TYPE_TAG, &encoded).unwrap(),
+        decoded
     );
+
+    let with_suffix = [encoded.as_slice(), &[7, 8]].concat();
+    let (prefix, suffix) =
+        milon_client::system::resources::decode_resource_prefix(RAW_HASH32_TYPE_TAG, &with_suffix)
+            .unwrap();
+    assert_eq!(prefix, decoded);
+    assert_eq!(suffix, &[7, 8]);
+    let (prefix, suffix) =
+        milon_client::idl_core::decode_resource_prefix(RAW_HASH32_TYPE_TAG, &with_suffix).unwrap();
+    assert_eq!(prefix, decoded);
+    assert_eq!(suffix, &[7, 8]);
 }

@@ -8,6 +8,7 @@ use milon_primitives as primitives;
 use primitives::{DecodeError, SimulationReceipt, TxHistory};
 
 idl!("idls/account.idl.json");
+// Supplemental binding for the bridge-enabled chain.
 idl!("idls/bridge.idl.json");
 idl!("idls/commission.idl.json");
 idl!("idls/dex.idl.json");

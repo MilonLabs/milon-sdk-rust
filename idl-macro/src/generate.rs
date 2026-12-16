@@ -38,12 +38,6 @@ pub(crate) fn generate_document(document: &IdlDocument) -> syn::Result<TokenStre
         .types
         .iter()
         .filter(|type_def| type_def.kind == "builtin")
-        .filter(|type_def| {
-            !document
-                .resources
-                .iter()
-                .any(|resource| resource.type_tag == type_def.type_tag)
-        })
         .map(generate_builtin_resource_decoder)
         .collect::<syn::Result<Vec<_>>>()?;
     let events = document

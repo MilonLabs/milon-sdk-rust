@@ -53,7 +53,11 @@ impl Service<RequestPacket> for TokenTransport {
                     .push(transaction);
                 [9_u8; 32].to_vec()
             },
-            Method::BatchView => view_response(&request.body),
+            Method::View => {
+                let instruction = postcard::from_bytes(&request.body).expect("decode view");
+                view_payload(&instruction)
+            },
+            Method::BatchView => batch_view_response(&request.body),
             other => panic!("unexpected method: {other:?}"),
         };
         futures_util::future::ready(Ok(ResponsePacket::new(
@@ -65,9 +69,8 @@ impl Service<RequestPacket> for TokenTransport {
     }
 }
 
-fn view_response(body: &[u8]) -> Vec<u8> {
-    let instructions: Vec<PackedInstruction> = postcard::from_bytes(body).expect("decode view");
-    let payload = match discriminator(&instructions[0]) {
+fn view_payload(instruction: &PackedInstruction) -> Vec<u8> {
+    match discriminator(instruction) {
         59285 | 64893 | 43638 | 35429 | 29892 => {
             postcard::to_allocvec(&42_u64).expect("encode amount")
         },
@@ -84,7 +87,12 @@ fn view_response(body: &[u8]) -> Vec<u8> {
         ))
         .expect("encode account signer list"),
         other => panic!("unexpected view discriminator: {other}"),
-    };
+    }
+}
+
+fn batch_view_response(body: &[u8]) -> Vec<u8> {
+    let instructions: Vec<PackedInstruction> =
+        postcard::from_bytes(body).expect("decode batch view");
     let results: Vec<Result<Vec<u8>, ApiFailure>> = if instructions.len() > 1 {
         (0..instructions.len())
             .map(|_| {
@@ -96,7 +104,10 @@ fn view_response(body: &[u8]) -> Vec<u8> {
             })
             .collect()
     } else {
-        vec![Ok(payload)]
+        instructions
+            .iter()
+            .map(|instruction| Ok(view_payload(instruction)))
+            .collect()
     };
     postcard::to_allocvec(&results).expect("encode view response")
 }

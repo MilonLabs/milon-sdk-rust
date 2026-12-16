@@ -88,6 +88,10 @@ IDL JSON files are stored in `milon-client/idls/`. The `idl!` macro generates ty
 from those files and registers decoders for dynamic instruction and event
 decoding.
 
+`milon-client/idls/index.json` tracks the applications in the current Milon chain.
+The directory also contains supplemental bindings for App 14 on bridge-enabled
+nodes and historical application bindings for decoding archived data.
+
 ```rust
 use milon_idl_core::{DecodedInstruction, Method};
 use milon_idl_macro::idl;

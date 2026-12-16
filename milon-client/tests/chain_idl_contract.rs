@@ -21,30 +21,85 @@ fn current_chain_idls_decode_all_instructions_and_errors() {
         let document: Value = serde_json::from_slice(&fs::read(chain.join(file)).unwrap()).unwrap();
         let embedded: Value = serde_json::from_slice(&fs::read(sdk.join(file)).unwrap()).unwrap();
         assert_eq!(document, embedded, "stale SDK IDL: {file}");
-        let app_id = entry["app_id"].as_u64().unwrap() as u8;
-        for method in document["instructions"].as_array().unwrap() {
-            let mut wire = vec![app_id];
-            wire.extend_from_slice(
-                &(method["discriminator"].as_u64().unwrap() as u16).to_le_bytes(),
-            );
-            for arg in method["args"].as_array().unwrap() {
-                encode_default(arg["type"].as_str().unwrap(), &document, &mut wire);
-            }
-            let decoded = decode_instruction(&wire)
-                .unwrap_or_else(|error| panic!("{file} {}: {error}", method["name"]));
-            assert_eq!(decoded.app_name, entry["name"].as_str().unwrap());
-            assert_eq!(decoded.instruction_name, method["name"].as_str().unwrap());
-            wire.push(0);
-            assert!(
-                decode_instruction(&wire).is_err(),
-                "accepted trailing bytes: {file} {}",
-                method["name"]
-            );
-        }
-        assert_errors(&document);
+        assert_app_contract(
+            entry["app_id"].as_u64().unwrap() as u8,
+            entry["name"].as_str().unwrap(),
+            &document,
+        );
     }
     assert_errors(&index);
     assert_eq!(get_app_err(69).unwrap().name, "PqSignatureRequired");
+}
+
+#[test]
+fn supplemental_bridge_bindings_decode_instructions_and_errors() {
+    let document = serde_json::from_str(include_str!("../idls/bridge.idl.json")).unwrap();
+    assert_app_contract(14, "bridge", &document);
+}
+
+fn assert_app_contract(app_id: u8, app_name: &str, document: &Value) {
+    for method in document["instructions"].as_array().unwrap() {
+        let method_name = method["name"].as_str().unwrap();
+        let mut wire = vec![app_id];
+        wire.extend_from_slice(&(method["discriminator"].as_u64().unwrap() as u16).to_le_bytes());
+        for arg in method["args"].as_array().unwrap() {
+            encode_default(arg["type"].as_str().unwrap(), document, &mut wire);
+        }
+        let decoded = decode_instruction(&wire)
+            .unwrap_or_else(|error| panic!("{app_name}::{method_name}: {error}"));
+        assert_eq!(decoded.app_name, app_name);
+        assert_eq!(decoded.instruction_name, method_name);
+        wire.push(0);
+        assert!(
+            decode_instruction(&wire).is_err(),
+            "accepted trailing bytes: {app_name}::{method_name}"
+        );
+    }
+    assert_errors(document);
+}
+
+#[test]
+fn system_epoch_clock_binding_matches_chain_wire() {
+    use milon_client::{
+        idl_core::{Method, Token},
+        system,
+    };
+
+    let instruction = system::EpochClock {}.pack().unwrap();
+    assert_eq!(instruction.as_slice(), &[0, 0x61, 0x58]);
+    let response = postcard::to_allocvec(&(
+        7_u64,
+        100_u64,
+        1_950_u64,
+        5_000_u64,
+        110_u64,
+        1_000_u64,
+        50_u64,
+        111_u64,
+        2_000_u64,
+        20_u64,
+        119_u64,
+        6_950_u64,
+        Some(117_u64),
+        Some(6_850_u64),
+        2_u64,
+        21_u64,
+    ))
+    .unwrap();
+    let status: system::EpochClockStatus = postcard::from_bytes(&response).unwrap();
+    assert_eq!(status.epoch, 7);
+    assert_eq!(status.start_block, 100);
+    assert_eq!(status.next_epoch_timestamp_ms, 6_950);
+    assert_eq!(status.freeze_slot, Some(117));
+    assert_eq!(status.validator_count, 21);
+
+    let output = idl_core::decode_view_output(instruction, response).unwrap();
+    let Token::Struct { name, fields } = output else {
+        panic!("expected EpochClockStatus")
+    };
+    assert_eq!(name, "EpochClockStatus");
+    assert_eq!(fields[0].value, Token::U64(7));
+    assert_eq!(fields[15].value, Token::U64(21));
 }
 
 #[test]

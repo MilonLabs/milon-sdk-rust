@@ -140,7 +140,7 @@ fn official_facade_preserves_unknown_method() {
 }
 
 #[test]
-fn official_facade_decodes_current_block_seed_resource_in_typed_history() {
+fn official_facade_decodes_block_seed_payloads_in_typed_history() {
     const RAW_HASH32_TYPE_TAG: u64 = 12_016_729_314_829_497_160;
     const FIRST_SEED: [u8; 32] = [
         0xF4, 0x83, 0x5E, 0xCB, 0x74, 0x2B, 0xE0, 0x61, 0x11, 0xF2, 0xFC, 0xFA, 0x48, 0xDC, 0x00,
@@ -221,7 +221,8 @@ fn official_facade_decodes_current_block_seed_resource_in_typed_history() {
         Some(AccessValue::Inline(resource)) => resource,
         other => panic!("unexpected first snapshot: {other:?}"),
     };
-    assert_eq!(first_snapshot.name, "BlockSeed");
+    // The wire tag identifies the shared B256 payload type of both system resources.
+    assert_eq!(first_snapshot.name, "B256");
     assert_eq!(first_snapshot.type_tag, RAW_HASH32_TYPE_TAG);
     assert_eq!(first_snapshot.token, Token::FixedBytes(FIRST_SEED.to_vec()));
 
@@ -229,7 +230,7 @@ fn official_facade_decodes_current_block_seed_resource_in_typed_history() {
         AccessValue::Inline(resource) => resource,
         other => panic!("unexpected last written value: {other:?}"),
     };
-    assert_eq!(last_written.name, "BlockSeed");
+    assert_eq!(last_written.name, "B256");
     assert_eq!(last_written.type_tag, RAW_HASH32_TYPE_TAG);
     assert_eq!(last_written.token, Token::FixedBytes(LAST_SEED.to_vec()));
 }

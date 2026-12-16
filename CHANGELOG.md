@@ -24,6 +24,8 @@ Initial public SDK source for version `0.1.0`.
 - Social community methods and community hongbao queries now use DID addresses. Invitations require both signatures and administrator-paid gas. Use `RemoveCommunityMembers` to remove one or more members.
 - Social receipt decoding supports `CommunitySettings`, and Identity and DEX bindings recognize the new `DidSubjectType::Community` variant.
 - Synced the chain IDL with Milon `db8e4353`. Hongbao uses App ID 8, including its instructions, errors, events, and resources.
+- Synced the official IDL index, System and Token bindings with Milon `883f974e`. App 14 remains available as a supplemental binding for bridge-enabled nodes.
+- Resource decoding by a built-in type tag now reports the payload type, such as `B256`, independently of application registration order.
 - Wallet requests support per-instruction gas payment ahead of the default payer and application sponsorship. Payer-only accounts set bit 63. Use `SigningPlan::without_default_payer()` for separate instruction payers or sponsored transactions.
 - Multisig slot insertion keeps signatures in slot order and returns an error for invalid or duplicate slots.
 

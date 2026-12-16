@@ -299,7 +299,7 @@ fn builtin_identifier_suffix(name: &str) -> String {
         .to_owned()
 }
 
-fn builtin_resource_name(name: &str) -> &str {
+pub(super) fn builtin_resource_name(name: &str) -> &str {
     match name {
         "Amount" | "Epoch" => "u64",
         "ValidatorIndex" => "u16",
