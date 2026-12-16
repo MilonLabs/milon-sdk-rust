@@ -18,8 +18,9 @@ pub use chain_id::ChainId;
 pub use instruction::{MAX_PACKED_INSTRUCTION_LEN, MIN_PACKED_INSTRUCTION_LEN, PackedInstruction};
 pub use milon_crypto::{Address, PublicKey, hash32, hash32_hasher, hash64};
 pub use query::{
-    AccountSignerView, AccountView, ChainHead, EventEntry, EventsByTxHashRequest,
-    EventsByTxHashResponse, TxHistoryInclusionProof,
+    AccountSignerView, AccountView, ChainHead, EpochInfoView, EpochValidatorView, EventEntry,
+    EventsByTxHashRequest, EventsByTxHashResponse, NodeCapabilityView, TxHistoryInclusionProof,
+    TxUnknownCount, ValidatorLocationView,
 };
 pub use signer::{AnySigner, Signer};
 pub use signer_identity::SignerIdentity;

@@ -1,9 +1,10 @@
 //! Provider trait and built-in Milon RPC methods.
 
 use crate::{
-    AccountView, ApiFailure, B256, Block, ChainHead, EventsByTxHashRequest, EventsByTxHashResponse,
-    NoParams, ProviderCall, ProviderError, RawBytes, ResourceHash, RootProvider,
-    TransactionRequest, TxHistoryInclusionProof, TxIdentifierParam,
+    AccountView, ApiFailure, B256, Block, ChainHead, EpochInfoView, EventsByTxHashRequest,
+    EventsByTxHashResponse, NoParams, NodeCapabilityView, ProviderCall, ProviderError, RawBytes,
+    ResourceHash, RootProvider, TransactionRequest, TxHistoryInclusionProof, TxIdentifierParam,
+    ValidatorLocationView,
 };
 use milon_crypto::Address;
 use milon_primitives::{ChainId, PackedInstruction, Transaction, TxHash};
@@ -26,21 +27,7 @@ pub trait Provider: Clone + Send + Sync + 'static {
 
     /// Retrieves the chain ID, reusing the root provider's cache for a short period.
     fn chain_id(&self) -> impl Future<Output = Result<ChainId, ProviderError>> + Send + '_ {
-        async move {
-            let chain_id = self
-                .root()
-                .chain_id_cache()
-                .get_or_try_init(|| async {
-                    Ok::<ChainId, ProviderError>(
-                        self.root()
-                            .chain_context(Duration::from_secs(30), Duration::from_secs(20))
-                            .await?
-                            .chain_id,
-                    )
-                })
-                .await?;
-            Ok(*chain_id)
-        }
+        async move { self.root().cached_chain_id().await }
     }
 
     /// Retrieves the chain context using the specified refresh interval and maximum clock skew.
@@ -83,10 +70,31 @@ pub trait Provider: Clone + Send + Sync + 'static {
 
     /// Builds an RPC call that retrieves the current chain head.
     fn get_chain_head(&self) -> ProviderCall<NoParams, ChainHead, ChainHead> {
-        ProviderCall::new(
-            self.root().client().request_noparams(SdkMethod::ChainHead),
-            Ok,
-        )
+        let rpc = self.root().client();
+        ProviderCall::new(rpc.request_noparams(SdkMethod::ChainHead), Ok)
+    }
+
+    /// Retrieves the queried node's protocol upgrade capabilities.
+    fn node_capability(&self) -> ProviderCall<NoParams, NodeCapabilityView, NodeCapabilityView> {
+        let rpc = self.root().client();
+        ProviderCall::new(rpc.request_noparams(SdkMethod::NodeCapability), Ok)
+    }
+
+    /// Retrieves the specified committed epoch, or the current epoch when `epoch` is `None`.
+    fn get_epoch_info(
+        &self,
+        epoch: Option<u64>,
+    ) -> ProviderCall<Option<u64>, EpochInfoView, EpochInfoView> {
+        let rpc = self.root().client();
+        ProviderCall::new(rpc.request(SdkMethod::GetEpochInfo, epoch), Ok)
+    }
+
+    /// Retrieves known validator locations. Nodes without a GeoIP data source return an empty list.
+    fn validator_locations(
+        &self,
+    ) -> ProviderCall<NoParams, Vec<ValidatorLocationView>, Vec<ValidatorLocationView>> {
+        let rpc = self.root().client();
+        ProviderCall::new(rpc.request_noparams(SdkMethod::ValidatorLocations), Ok)
     }
 
     /// Submits a signed transaction and converts the raw RPC response into a transaction hash.

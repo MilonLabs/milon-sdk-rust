@@ -228,6 +228,8 @@ async fn every_node_method_traverses_the_invoke_transport() {
         Method::BatchGetAccount,
         Method::EventsByTxHash,
         Method::BatchEventsByTxHash,
+        Method::NodeCapability,
+        Method::GetEpochInfo,
         Method::GetBlockByHeight,
         Method::BatchGetBlockByHeight,
         Method::GetTxByHash,
@@ -240,6 +242,7 @@ async fn every_node_method_traverses_the_invoke_transport() {
         Method::BatchGetResourcePathByHash,
         Method::GetAccessValue,
         Method::BatchGetAccessValue,
+        Method::ValidatorLocations,
     ];
     for (request_id, method) in methods.into_iter().enumerate() {
         let response = transport

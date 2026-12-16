@@ -10,7 +10,7 @@ const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Default timeout used by the gRPC transport and the RPC reliability layer.
 pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_MAX_CONCURRENT_REQUESTS: usize = 1024;
-const METHOD_TIMEOUT_SLOTS: usize = 23;
+const METHOD_TIMEOUT_SLOTS: usize = 26;
 
 /// Configuration for a postcard-over-gRPC invoke transport.
 #[derive(Clone, Debug)]
@@ -277,6 +277,9 @@ const fn method_timeout_index(method: Method) -> usize {
         Method::BatchGetTxHistoryProof => 20,
         Method::BatchGetResource => 21,
         Method::BatchGetAccessValue => 22,
+        Method::NodeCapability => 23,
+        Method::GetEpochInfo => 24,
+        Method::ValidatorLocations => 25,
     }
 }
 

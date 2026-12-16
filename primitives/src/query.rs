@@ -14,6 +14,62 @@ pub struct ChainHead {
     pub genesis_hash: TxHash,
 }
 
+/// A committed epoch and its validator set.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EpochInfoView {
+    pub epoch: u64,
+    pub start_block: u64,
+    pub start_timestamp_ms: u64,
+    pub min_duration_ms: u64,
+    pub boundary_block: u64,
+    pub validator_set_hash: [u8; 32],
+    /// Validators in consensus index order.
+    pub validators: Vec<EpochValidatorView>,
+}
+
+/// One validator in the committed validator set.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EpochValidatorView {
+    /// Validator registration ID.
+    pub validator: [u8; 32],
+    pub consensus_account: Address,
+    pub consensus_pubkey: Vec<u8>,
+    pub bls_pubkey: Vec<u8>,
+    pub ed25519_pubkey: Vec<u8>,
+}
+
+/// The queried node's protocol upgrade capabilities and diagnostics.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct NodeCapabilityView {
+    pub features: Vec<u32>,
+    pub binary_digest: Option<[u8; 32]>,
+    pub height: u64,
+    pub missing_active: Vec<u32>,
+    pub missing_voting: Vec<u32>,
+    pub supports_all: bool,
+    pub tx_unknown: Vec<TxUnknownCount>,
+}
+
+/// Count of locally rejected transactions with an unknown protocol value.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TxUnknownCount {
+    pub kind: String,
+    pub value: String,
+    pub count: u64,
+}
+
+/// Public GeoIP information for a validator known to the queried node.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ValidatorLocationView {
+    pub account_address: Address,
+    pub country: Option<String>,
+    pub city: Option<String>,
+    /// Latitude in decimal degrees, when available.
+    pub latitude: Option<f64>,
+    /// Longitude in decimal degrees, when available.
+    pub longitude: Option<f64>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AccountView {
     pub address: Address,

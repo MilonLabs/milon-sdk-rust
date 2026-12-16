@@ -24,10 +24,13 @@ pub enum SdkMethod {
     BatchGetAccount,
     EventsByTxHash,
     BatchEventsByTxHash,
+    NodeCapability,
+    GetEpochInfo,
     GetResourcePathByHash,
     BatchGetResourcePathByHash,
     GetAccessValue,
     BatchGetAccessValue,
+    ValidatorLocations,
 }
 
 impl SdkMethod {
@@ -53,10 +56,13 @@ impl SdkMethod {
             Self::BatchGetAccount => Method::BatchGetAccount,
             Self::EventsByTxHash => Method::EventsByTxHash,
             Self::BatchEventsByTxHash => Method::BatchEventsByTxHash,
+            Self::NodeCapability => Method::NodeCapability,
+            Self::GetEpochInfo => Method::GetEpochInfo,
             Self::GetResourcePathByHash => Method::GetResourcePathByHash,
             Self::BatchGetResourcePathByHash => Method::BatchGetResourcePathByHash,
             Self::GetAccessValue => Method::GetAccessValue,
             Self::BatchGetAccessValue => Method::BatchGetAccessValue,
+            Self::ValidatorLocations => Method::ValidatorLocations,
         }
     }
 }
@@ -100,6 +106,8 @@ mod tests {
             (SdkMethod::BatchGetAccount, Method::BatchGetAccount),
             (SdkMethod::EventsByTxHash, Method::EventsByTxHash),
             (SdkMethod::BatchEventsByTxHash, Method::BatchEventsByTxHash),
+            (SdkMethod::NodeCapability, Method::NodeCapability),
+            (SdkMethod::GetEpochInfo, Method::GetEpochInfo),
             (SdkMethod::GetBlockByHeight, Method::GetBlockByHeight),
             (
                 SdkMethod::BatchGetBlockByHeight,
@@ -130,6 +138,7 @@ mod tests {
             ),
             (SdkMethod::GetAccessValue, Method::GetAccessValue),
             (SdkMethod::BatchGetAccessValue, Method::BatchGetAccessValue),
+            (SdkMethod::ValidatorLocations, Method::ValidatorLocations),
         ];
 
         for (sdk_method, wire_method) in methods {

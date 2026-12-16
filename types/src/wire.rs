@@ -46,6 +46,8 @@ pub enum Method {
     BatchGetAccount = 21,
     EventsByTxHash = 25,
     BatchEventsByTxHash = 26,
+    NodeCapability = 30,
+    GetEpochInfo = 35,
     GetBlockByHeight = 50,
     BatchGetBlockByHeight = 51,
     GetTxByHash = 55,
@@ -58,6 +60,7 @@ pub enum Method {
     BatchGetResourcePathByHash = 160,
     GetAccessValue = 165,
     BatchGetAccessValue = 166,
+    ValidatorLocations = 300,
 }
 
 impl Method {
@@ -74,6 +77,8 @@ impl Method {
             21 => Self::BatchGetAccount,
             25 => Self::EventsByTxHash,
             26 => Self::BatchEventsByTxHash,
+            30 => Self::NodeCapability,
+            35 => Self::GetEpochInfo,
             50 => Self::GetBlockByHeight,
             51 => Self::BatchGetBlockByHeight,
             55 => Self::GetTxByHash,
@@ -86,6 +91,7 @@ impl Method {
             160 => Self::BatchGetResourcePathByHash,
             165 => Self::GetAccessValue,
             166 => Self::BatchGetAccessValue,
+            300 => Self::ValidatorLocations,
             _ => return None,
         })
     }
@@ -169,6 +175,8 @@ mod tests {
             (Method::BatchGetAccount, 21),
             (Method::EventsByTxHash, 25),
             (Method::BatchEventsByTxHash, 26),
+            (Method::NodeCapability, 30),
+            (Method::GetEpochInfo, 35),
             (Method::GetBlockByHeight, 50),
             (Method::BatchGetBlockByHeight, 51),
             (Method::GetTxByHash, 55),
@@ -181,12 +189,14 @@ mod tests {
             (Method::BatchGetResourcePathByHash, 160),
             (Method::GetAccessValue, 165),
             (Method::BatchGetAccessValue, 166),
+            (Method::ValidatorLocations, 300),
         ];
 
         for (method, expected) in methods {
             let wire = postcard::to_allocvec(&method).unwrap();
             let discriminant: u16 = postcard::from_bytes(&wire).unwrap();
             assert_eq!(discriminant, expected);
+            assert_eq!(postcard::from_bytes::<Method>(&wire).unwrap(), method);
         }
     }
 

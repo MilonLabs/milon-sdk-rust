@@ -22,10 +22,11 @@ pub use fill_provider::{FillProvider, NoTerminal};
 pub use fillers::{FillerControlFlow, JoinFill, TerminalTxFiller, TxFiller};
 pub use layer::{Identity, ProviderLayer, Stack};
 pub use milon_primitives::{
-    AccountAuthorization, AccountSignerView, AccountView, Block, ChainHead, EventEntry,
-    EventsByTxHashRequest, EventsByTxHashResponse, ResourceHash, SignerIdentity, SigningPlan,
-    TransactionHistory, TransactionReceipt, TxHistory, TxHistoryInclusionProof, TxHistoryView,
-    TxReceipt, TxReceiptView, TxSignature,
+    AccountAuthorization, AccountSignerView, AccountView, Block, ChainHead, EpochInfoView,
+    EpochValidatorView, EventEntry, EventsByTxHashRequest, EventsByTxHashResponse,
+    NodeCapabilityView, ResourceHash, SignerIdentity, SigningPlan, TransactionHistory,
+    TransactionReceipt, TxHistory, TxHistoryInclusionProof, TxHistoryView, TxReceipt,
+    TxReceiptView, TxSignature, TxUnknownCount, ValidatorLocationView,
 };
 pub use milon_rpc_types::{
     ApiFailure, B256, BytesHex, NoParams, RawBytes, TxHashParam, TxIdentifierParam, U64,

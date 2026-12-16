@@ -55,8 +55,11 @@ pub type TxHashParam = TxIdentifierParam;
 
 impl Serialize for NoParams {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let seq = serializer.serialize_seq(Some(0))?;
-        seq.end()
+        if serializer.is_human_readable() {
+            serializer.serialize_seq(Some(0))?.end()
+        } else {
+            serializer.serialize_unit()
+        }
     }
 }
 
@@ -68,7 +71,13 @@ impl Serialize for TxIdentifierParam {
 
 #[cfg(test)]
 mod tests {
-    use super::TxHashParam;
+    use super::{NoParams, TxHashParam};
+
+    #[test]
+    fn no_params_uses_an_empty_postcard_body_and_json_array() {
+        assert!(postcard::to_allocvec(&NoParams).unwrap().is_empty());
+        assert_eq!(serde_json::to_string(&NoParams).unwrap(), "[]");
+    }
 
     #[test]
     fn transaction_hash_encodes_as_length_prefixed_bytes() {

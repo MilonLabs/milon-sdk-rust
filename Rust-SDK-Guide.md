@@ -178,6 +178,16 @@ The following table compares gRPC and HTTP setup.
 
 To switch to gRPC, replace the transport and reliability wrapper and await the gRPC connection. Queries, simulation, filling, signing, and transaction submission use the same provider APIs. Wrap each transport setup in its own `build_provider` function so application code can depend on the shared provider types and traits.
 
+### 1.4 Node and Validator Queries
+
+With `milon_provider::Provider` in scope, use these methods over HTTP or gRPC:
+
+| Method | Result |
+|---|---|
+| `provider.node_capability().await?` (30) | Upgrade capabilities and diagnostics for the queried node. |
+| `provider.get_epoch_info(None).await?` (35) | Current committed epoch and its validator set. Pass `Some(epoch)` to query a specific epoch. |
+| `provider.validator_locations().await?` (300) | Known validator locations. The node may return an empty list, and individual locations may have missing GeoIP fields. |
+
 ## 2. LocalWallet and Signing
 
 ### 2.1 Single-Signer Transactions

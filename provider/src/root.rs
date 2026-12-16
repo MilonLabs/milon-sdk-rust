@@ -56,9 +56,17 @@ impl RootProvider {
         &self.client
     }
 
-    #[inline]
-    pub(crate) fn chain_id_cache(&self) -> &OnceCell<ChainId> {
-        &self.chain_id
+    pub(crate) async fn cached_chain_id(&self) -> Result<ChainId, ProviderError> {
+        let chain_id = self
+            .chain_id
+            .get_or_try_init(|| async {
+                let context = self
+                    .chain_context(Duration::from_secs(30), Duration::from_secs(20))
+                    .await?;
+                Ok::<_, ProviderError>(context.chain_id)
+            })
+            .await?;
+        Ok(*chain_id)
     }
 
     /// Retrieves chain metadata, refreshing the cached chain head when needed.

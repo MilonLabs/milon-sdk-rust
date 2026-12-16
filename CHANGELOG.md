@@ -13,6 +13,7 @@ Initial public SDK source for version `0.1.0`.
 
 - Typed Milon application bindings, wire types, and transaction, receipt, and event decoders.
 - HTTP and optional gRPC access to Milon nodes, with provider APIs for queries, simulation, and submission.
+- Added `Provider::node_capability`, `Provider::get_epoch_info`, and `Provider::validator_locations` for node RPC methods 30, 35, and 300.
 - Local wallet signing, mnemonic-based derivation, and multisignature transaction support.
 - Typed access to supported indexer endpoints through the SDK facade.
 
