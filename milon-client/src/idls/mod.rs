@@ -1,4 +1,5 @@
 pub mod app_err;
+mod history;
 
 pub use app_err::{IdlError, get_app_err, parse_idl_err};
 use idl_macro::idl;
@@ -111,6 +112,9 @@ pub fn decode_instruction(
         Some(sftoken::APP_ID) => {
             let decoded = sftoken::decode_decoded_instruction(wire)?;
             if matches!(&decoded.token, idl_core::Token::Unknown { .. }) {
+                if let Some(historical) = history::sft_instruction(wire)? {
+                    return Ok(historical);
+                }
                 let legacy_decoded = nft::decode_decoded_instruction(wire)?;
                 if matches!(&legacy_decoded.token, idl_core::Token::Unknown { .. }) {
                     Ok(decoded)
@@ -150,17 +154,17 @@ pub fn decode_instruction(
     }
 }
 
-/// Decodes a resource payload using the official Milon IDL registry.
+/// Decodes a complete resource payload, including layouts used in archived receipts.
 pub fn decode_resource(
     type_tag: u64,
     resource_raw: impl AsRef<[u8]>,
 ) -> idl_core::Result<idl_core::DecodedResource> {
-    idl_core::decode_resource(type_tag, resource_raw)
+    history::complete(type_tag, resource_raw.as_ref())
 }
 
-struct TransactionResponseDecoder;
+struct TransactionResponseDecoder<'a>(&'a history::ResourceLayouts);
 
-impl primitives::ResponseDecoder for TransactionResponseDecoder {
+impl primitives::ResponseDecoder for TransactionResponseDecoder<'_> {
     type Error = idl_core::Error;
     type Event = idl_core::DecodedEvent;
     type Resource = idl_core::DecodedResource;
@@ -170,7 +174,7 @@ impl primitives::ResponseDecoder for TransactionResponseDecoder {
         type_tag: u64,
         bytes: &'a [u8],
     ) -> Result<(Self::Resource, &'a [u8]), Self::Error> {
-        idl_core::decode_resource_prefix(type_tag, bytes)
+        self.0.prefix(type_tag, bytes)
     }
 
     fn decode_resource_complete(
@@ -178,7 +182,7 @@ impl primitives::ResponseDecoder for TransactionResponseDecoder {
         type_tag: u64,
         bytes: &[u8],
     ) -> Result<Self::Resource, Self::Error> {
-        idl_core::decode_resource(type_tag, bytes)
+        decode_resource(type_tag, bytes)
     }
 
     fn decode_event<'a>(
@@ -205,7 +209,12 @@ pub fn decode_transaction_response(
     SimulationReceipt<idl_core::DecodedResource, idl_core::DecodedEvent>,
     DecodeError<idl_core::Error>,
 > {
-    primitives::decode_simulate_transaction_response(bytes, &TransactionResponseDecoder)
+    history::ResourceLayouts::decode(|layouts| {
+        primitives::decode_simulate_transaction_response(
+            bytes,
+            &TransactionResponseDecoder(layouts),
+        )
+    })
 }
 
 /// Decodes a transaction history response with resources and events.
@@ -215,10 +224,12 @@ pub fn decode_transaction_history(
     TxHistory<idl_core::DecodedResource, idl_core::DecodedEvent>,
     DecodeError<idl_core::Error>,
 > {
-    primitives::decode_transaction_history(bytes, &TransactionResponseDecoder)
+    history::ResourceLayouts::decode(|layouts| {
+        primitives::decode_transaction_history(bytes, &TransactionResponseDecoder(layouts))
+    })
 }
 
-struct TransactionMetadataDecoder;
+struct TransactionMetadataDecoder<'a>(&'a history::ResourceLayouts);
 
 /// Metadata-only event representation that keeps the exact dynamic body.
 ///
@@ -241,7 +252,7 @@ pub struct TransactionMetadataResource {
     pub raw_data: Vec<u8>,
 }
 
-impl primitives::ResponseDecoder for TransactionMetadataDecoder {
+impl primitives::ResponseDecoder for TransactionMetadataDecoder<'_> {
     type Error = idl_core::Error;
     type Event = TransactionMetadataEvent;
     type Resource = TransactionMetadataResource;
@@ -251,7 +262,7 @@ impl primitives::ResponseDecoder for TransactionMetadataDecoder {
         type_tag: u64,
         bytes: &'a [u8],
     ) -> Result<(Self::Resource, &'a [u8]), Self::Error> {
-        let (_, remaining) = idl_core::decode_resource_prefix(type_tag, bytes)?;
+        let (_, remaining) = self.0.prefix(type_tag, bytes)?;
         let consumed = bytes.len().saturating_sub(remaining.len());
         Ok((
             TransactionMetadataResource {
@@ -267,8 +278,16 @@ impl primitives::ResponseDecoder for TransactionMetadataDecoder {
         type_tag: u64,
         bytes: &[u8],
     ) -> Result<Self::Resource, Self::Error> {
-        self.decode_resource(type_tag, bytes)
-            .map(|(resource, _)| resource)
+        if type_tag == history::FOLLOW_SPONSOR_TAG {
+            decode_resource(type_tag, bytes)?;
+            Ok(TransactionMetadataResource {
+                type_tag,
+                raw_data: bytes.to_vec(),
+            })
+        } else {
+            self.decode_resource(type_tag, bytes)
+                .map(|(resource, _)| resource)
+        }
     }
 
     fn decode_event<'a>(
@@ -303,5 +322,7 @@ pub fn decode_transaction_history_metadata(
     TxHistory<TransactionMetadataResource, TransactionMetadataEvent>,
     DecodeError<idl_core::Error>,
 > {
-    primitives::decode_transaction_history(bytes, &TransactionMetadataDecoder)
+    history::ResourceLayouts::decode(|layouts| {
+        primitives::decode_transaction_history(bytes, &TransactionMetadataDecoder(layouts))
+    })
 }

@@ -3,6 +3,8 @@ use milon_client::{decode_instruction, decode_resource, get_app_err, idl_core};
 use serde_json::Value;
 use std::{fs, path::Path};
 
+#[path = "chain_idl_contract/app_upgrade.rs"]
+mod app_upgrade;
 #[path = "chain_idl_contract/social.rs"]
 mod social;
 

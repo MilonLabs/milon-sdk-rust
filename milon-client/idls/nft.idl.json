@@ -788,6 +788,7 @@
       "handler": "total_supply",
       "kind": "view",
       "name": "TotalSupply",
+      "skip_view_output_registration": true,
       "returns": {
         "type": "u64"
       }
@@ -814,6 +815,7 @@
       "handler": "balance_of",
       "kind": "view",
       "name": "BalanceOf",
+      "skip_view_output_registration": true,
       "returns": {
         "type": "u64"
       }
@@ -846,6 +848,7 @@
       "handler": "royalty_info",
       "kind": "view",
       "name": "RoyaltyInfo",
+      "skip_view_output_registration": true,
       "returns": {
         "type": "Royalty"
       }

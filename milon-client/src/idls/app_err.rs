@@ -1,3 +1,4 @@
+use super::history;
 use crate::{
     bridge, commission, demo, dex, funds, hongbao, identity, idl_core,
     idls::{account, nft, randomness_demo, token},
@@ -36,9 +37,11 @@ pub fn get_app_err(err_code: u16) -> idl_core::Result<IdlError> {
         validator::APP_ID => {
             validator::app_error_name(err_code).or_else(|| randomness::app_error_name(err_code))
         },
-        sftoken::APP_ID => {
-            sftoken::app_error_name(err_code).or_else(|| nft::app_error_name(err_code))
-        },
+        sftoken::APP_ID => sftoken::app_error_name(err_code)
+            // The retired SFT errors overlap older NFT codes. Preserve the SFT
+            // names for archived receipts in the absence of a chain version.
+            .or_else(|| history::sft_error_name(err_code))
+            .or_else(|| nft::app_error_name(err_code)),
         social::APP_ID => social::app_error_name(err_code),
         staking::APP_ID => staking::app_error_name(err_code),
         system::APP_ID => system::app_error_name(err_code).or_else(|| global_error_name(err_code)),

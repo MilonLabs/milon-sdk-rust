@@ -127,7 +127,7 @@ fn generate_view_output_decoder(
     discriminator: u16,
     app_name: &str,
 ) -> syn::Result<TokenStream> {
-    if instruction.kind != "view" {
+    if instruction.kind != "view" || instruction.skip_view_output_registration {
         return Ok(TokenStream::new());
     }
     let decoder = format_ident!("__decode_view_output_{}", instruction.name.to_lowercase());

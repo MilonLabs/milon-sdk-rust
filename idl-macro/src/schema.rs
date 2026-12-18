@@ -34,6 +34,9 @@ pub(crate) struct IdlInstruction {
     pub(crate) kind: String,
     pub(crate) discriminator: u32,
     pub(crate) handler: String,
+    /// Supplemental bindings can share a view output with the current IDL.
+    #[serde(default)]
+    pub(crate) skip_view_output_registration: bool,
     #[serde(default)]
     pub(crate) sponsor: bool,
     #[serde(default)]
