@@ -37,6 +37,54 @@ async fn expired_operations_do_not_strand_healthy_peers_behind_blackholes() {
     assert_eq!(pool.run(budget, budget / 2, attempt).await.unwrap(), 2);
 }
 
+#[tokio::test]
+async fn a_five_node_scan_keeps_its_backoff_and_rotation_separate_from_queries() {
+    use tokio::time::Instant;
+
+    let queries = EndpointPool::new(vec![0, 1, 2, 3, 4]).unwrap();
+    let scan = queries.independent();
+    let mut attempts = Vec::new();
+    let budget = Duration::from_secs(4);
+    let peer = scan
+        .run(budget, budget / 2, |_, node| {
+            attempts.push((node, Instant::now()));
+            let queries = &queries;
+            async move {
+                let current = queries
+                    .run(budget, budget / 2, |_, peer| async move {
+                        Ok::<_, Attempt<&str>>(peer)
+                    })
+                    .await
+                    .unwrap();
+                assert_eq!(current, 0);
+                if node < 4 {
+                    Err(Attempt::Retry("scan unavailable"))
+                } else {
+                    Ok(node)
+                }
+            }
+        })
+        .await
+        .unwrap();
+    assert_eq!(peer, 4);
+    assert_eq!(
+        attempts.iter().map(|(index, _)| *index).collect::<Vec<_>>(),
+        [0, 1, 2, 3, 4]
+    );
+    for (step, pair) in attempts.windows(2).enumerate() {
+        assert!(pair[1].1 - pair[0].1 >= Duration::from_millis(90 << step));
+    }
+
+    scan.disconnected(peer);
+    let next = scan
+        .run(budget, budget / 2, |_, peer| async move {
+            Ok::<_, Attempt<&str>>(peer)
+        })
+        .await
+        .unwrap();
+    assert_eq!(next, 0);
+}
+
 impl Service<RequestPacket> for Peer {
     type Error = TransportError;
     type Future = std::future::Ready<Result<ResponsePacket, TransportError>>;
@@ -51,8 +99,13 @@ impl Service<RequestPacket> for Peer {
             .lock()
             .unwrap()
             .push((self.index, request.method));
-        let response = if self.index == 0 {
-            ResponsePacket::new(request.request_id, Status::Unavailable, Bytes::new(), None)
+        let response = if self.index < 2 {
+            let status = if self.index == 0 && request.method == Method::ChainHead {
+                Status::Disabled
+            } else {
+                Status::Unavailable
+            };
+            ResponsePacket::new(request.request_id, status, Bytes::new(), None)
         } else {
             let body = postcard::to_allocvec(&ChainHead {
                 block_height: 42,
@@ -69,7 +122,7 @@ impl Service<RequestPacket> for Peer {
 async fn rpc_client_switches_but_does_not_replay_submissions() {
     let calls = Arc::new(Mutex::new(Vec::new()));
     let peers = || {
-        (0..2)
+        (0..3)
             .map(|index| Peer {
                 index,
                 calls: calls.clone(),
@@ -94,7 +147,8 @@ async fn rpc_client_switches_but_does_not_replay_submissions() {
     assert_eq!(*calls.lock().unwrap(), [
         (0, Method::ChainHead),
         (1, Method::ChainHead),
-        (1, Method::ChainHead),
+        (2, Method::ChainHead),
+        (2, Method::ChainHead),
         (0, Method::BatchSubmitTx),
     ]);
 }

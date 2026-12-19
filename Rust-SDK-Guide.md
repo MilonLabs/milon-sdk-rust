@@ -103,6 +103,10 @@ let provider = ProviderBuilder::new().connect_client(client);
 
 `FailoverTransport` rotates in configured order after retryable read errors. Submit methods make a single attempt. Use `EndpointPool` directly when multiple calls need to share the same peer. Run the whole read in the closure passed to `EndpointPool::run` so each retry starts from the beginning.
 
+Use `EndpointPool::independent` for workers that share transport connections but need their own endpoint rotation, such as a block scanner running alongside interactive views.
+
+An application that also consumes the V2 gRPC block stream can obtain a clone of the Invoke channel with `GrpcInvokeTransport::channel()` for its stream adapter.
+
 For block consumers, `milon_client::evidence::CommittedBlock` retains all header commitments. Verify the header with the expected chain ID and height, and call `verify_transactions` with the canonical history slices in transaction-index order before persisting the block.
 
 ### 1.4 Using gRPC

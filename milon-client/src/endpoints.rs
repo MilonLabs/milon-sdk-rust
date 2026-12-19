@@ -30,7 +30,7 @@ pub enum PoolError<E> {
 
 /// Retains a successful endpoint and tries the remaining peers in configured order.
 pub struct EndpointPool<T> {
-    endpoints: Vec<T>,
+    endpoints: Arc<[T]>,
     selected: AtomicUsize,
 }
 
@@ -42,9 +42,17 @@ impl<T: Clone> EndpointPool<T> {
             ));
         }
         Ok(Self {
-            endpoints,
+            endpoints: endpoints.into(),
             selected: AtomicUsize::new(0),
         })
+    }
+
+    /// Shares the endpoint connections with a separate rotation starting at the first peer.
+    pub fn independent(&self) -> Self {
+        Self {
+            endpoints: self.endpoints.clone(),
+            selected: AtomicUsize::new(0),
+        }
     }
 
     /// Rotates after the failure of a long-running operation that previously connected.
@@ -175,7 +183,7 @@ where
                         Ok(response)
                             if matches!(
                                 response.status,
-                                Status::Unavailable | Status::Internal
+                                Status::Unavailable | Status::Internal | Status::Disabled
                             ) =>
                         {
                             Err(Attempt::Retry(TransportError::Unavailable(format!(

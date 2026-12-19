@@ -88,6 +88,11 @@ impl GrpcInvokeTransport {
     pub const fn config(&self) -> &GrpcTransportConfig {
         &self.config
     }
+
+    /// Reuse the same HTTP/2 connection for an additional gRPC service on this peer.
+    pub fn channel(&self) -> Channel {
+        self.channel.clone()
+    }
 }
 
 impl Clone for GrpcInvokeTransport {
