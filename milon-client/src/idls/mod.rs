@@ -1,4 +1,5 @@
 pub mod app_err;
+mod historical_events;
 mod history;
 
 pub use app_err::{IdlError, get_app_err, parse_idl_err};
@@ -295,7 +296,7 @@ impl primitives::ResponseDecoder for TransactionMetadataDecoder<'_> {
         type_tag: u64,
         bytes: &'a [u8],
     ) -> Result<(Self::Event, &'a [u8]), Self::Error> {
-        let (_, remaining) = idl_core::decode_event_prefix(type_tag, bytes)?;
+        let remaining = historical_events::event_suffix(type_tag, bytes)?;
         let consumed = bytes.len().saturating_sub(remaining.len());
         Ok((
             TransactionMetadataEvent {
@@ -324,5 +325,23 @@ pub fn decode_transaction_history_metadata(
 > {
     history::ResourceLayouts::decode(|layouts| {
         primitives::decode_transaction_history(bytes, &TransactionMetadataDecoder(layouts))
+    })
+}
+
+pub(crate) fn decode_metadata_prefix(
+    bytes: &[u8],
+) -> Result<(crate::evidence::MetadataHistory, &[u8]), DecodeError<idl_core::Error>> {
+    history::ResourceLayouts::decode(|layouts| {
+        primitives::decode_transaction_history_prefix(bytes, &TransactionMetadataDecoder(layouts))
+    })
+}
+
+pub(crate) fn validate_metadata_resource(type_tag: u64, bytes: &[u8]) -> idl_core::Result<()> {
+    history::ResourceLayouts::decode(|layouts| {
+        let (_, remaining) = layouts.prefix(type_tag, bytes)?;
+        if !remaining.is_empty() {
+            return Err(postcard::Error::DeserializeBadEncoding.into());
+        }
+        Ok(())
     })
 }

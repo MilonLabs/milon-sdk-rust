@@ -14,7 +14,9 @@ pub use primitives::{
     SimulationReceipt, TxFailure, TxHistory, TxHistoryView, TxReceipt, TxReceiptView, TxSignature,
 };
 
+pub mod endpoints;
 mod error;
+pub mod evidence;
 /// Generated Milon IDL bindings and response decoders.
 pub mod idls;
 /// Typed access to the Milon indexer HTTP API.

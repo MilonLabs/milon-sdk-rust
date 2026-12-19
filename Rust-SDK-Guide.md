@@ -83,6 +83,28 @@ let provider = ProviderBuilder::new().connect_client(client);
 
 All provider examples below obtain `provider` from `build_provider` and reuse that connection.
 
+### Multi-endpoint queries
+
+Build one transport per URL and pass the collection to `FailoverTransport`. Use `HttpInvokeTransport::bounded` for an explicit response size limit, or `GrpcInvokeTransport::connect_lazy` with the `grpc` feature for gRPC Invoke.
+
+```rust
+use milon_client::endpoints::FailoverTransport;
+use std::time::Duration;
+
+let transports = rpc_urls.iter()
+    .map(|url| -> Result<_, Box<dyn std::error::Error>> {
+        Ok(HttpInvokeTransport::bounded(Url::parse(url)?, 4 * 1024 * 1024)?)
+    })
+    .collect::<Result<Vec<_>, _>>()?;
+let transport = FailoverTransport::new(transports, Duration::from_secs(12))?;
+let client = RpcClient::builder().transport(transport, false);
+let provider = ProviderBuilder::new().connect_client(client);
+```
+
+`FailoverTransport` rotates in configured order after retryable read errors. Submit methods make a single attempt. Use `EndpointPool` directly when multiple calls need to share the same peer. Run the whole read in the closure passed to `EndpointPool::run` so each retry starts from the beginning.
+
+For block consumers, `milon_client::evidence::CommittedBlock` retains all header commitments. Verify the header with the expected chain ID and height, and call `verify_transactions` with the canonical history slices in transaction-index order before persisting the block.
+
 ### 1.4 Using gRPC
 
 gRPC and HTTP use the same `RpcClient` and `Provider` APIs. Their transport setup differs. gRPC uses unary postcard-over-gRPC calls, typically on port `50051`. HTTP sends requests through `HttpInvokeTransport`, typically to the `/milon/v1` endpoint.

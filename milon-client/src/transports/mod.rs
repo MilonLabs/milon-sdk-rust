@@ -1,8 +1,8 @@
 mod retry;
-
 #[cfg(feature = "grpc")]
 use milon_transport::grpc::GrpcTraceLayer;
 use milon_transport::{IntoBoxTransport, RequestPacket, ResponsePacket, TransportError};
+pub(crate) use retry::is_retryable_transport_error as retryable;
 pub use retry::{ClientRetryPolicy, DEFAULT_RETRY_TIMES};
 use std::time::Duration;
 use tower::{BoxError, Service, ServiceBuilder};

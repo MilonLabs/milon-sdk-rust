@@ -36,6 +36,7 @@ milon_crypto.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 bytes.workspace = true
+blake3.workspace = true
 http.workspace = true
 reqwest.workspace = true
 url.workspace = true

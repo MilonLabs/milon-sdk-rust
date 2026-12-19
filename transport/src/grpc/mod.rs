@@ -50,22 +50,19 @@ pub struct GrpcInvokeTransport {
 }
 
 impl GrpcInvokeTransport {
+    /// Builds a transport without requiring the node to be online at startup.
+    pub fn connect_lazy(config: GrpcTransportConfig) -> Result<Self, TransportError> {
+        let channel = build_endpoint(&config)?.connect_lazy();
+        Ok(Self::from_channel(channel, config))
+    }
+
     /// Connects to a Milon gRPC endpoint.
     pub async fn connect(config: GrpcTransportConfig) -> Result<Self, TransportError> {
         let channel = build_endpoint(&config)?
             .connect()
             .await
             .map_err(|error| TransportError::Unavailable(error.to_string()))?;
-        let concurrency = Arc::new(Semaphore::new(config.max_concurrent_requests().max(1)));
-        Ok(Self {
-            channel,
-            config,
-            concurrency,
-            ready_permit: None,
-            ready_future: Mutex::new(None),
-            ready_started: None,
-            ready_wait: None,
-        })
+        Ok(Self::from_channel(channel, config))
     }
 
     /// Creates a transport from an already connected tonic channel.

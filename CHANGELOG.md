@@ -9,6 +9,7 @@ Initial public SDK source for version `0.1.0`.
 
 ### Added
 
+- Added ordered failover for HTTP and gRPC Invoke, including pinned multi-step reads, and canonical block evidence verification for indexers.
 - Added App 14 bridge bindings, instruction decoding and error lookup. Withdrawal reservations now carry the optional fee sequence. Updated the system and token IDLs to match the bridge-enabled chain.
 
 - Typed Milon application bindings, wire types, and transaction, receipt, and event decoders.

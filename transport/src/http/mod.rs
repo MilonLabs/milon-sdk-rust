@@ -2,7 +2,7 @@
 
 use crate::{RequestPacket, ResponsePacket, TransportError, decode_complete};
 use bytes::Bytes;
-use futures_util::{FutureExt, TryFutureExt, future::BoxFuture};
+use futures_util::{FutureExt, future::BoxFuture};
 use milon_rpc_types::{InvokeRequest, InvokeResponse, MIME_POSTCARD};
 use std::task::{Context, Poll};
 use tower::Service;
@@ -12,6 +12,7 @@ use url::Url;
 pub struct HttpInvokeTransport {
     client: reqwest::Client,
     url: Url,
+    max_response_bytes: Option<usize>,
 }
 
 impl HttpInvokeTransport {
@@ -21,13 +22,34 @@ impl HttpInvokeTransport {
         Self {
             client: reqwest::Client::new(),
             url,
+            max_response_bytes: None,
         }
     }
 
     #[inline]
     /// Creates an HTTP transport with a caller-provided client.
     pub const fn with_client(client: reqwest::Client, url: Url) -> Self {
-        Self { client, url }
+        Self {
+            client,
+            url,
+            max_response_bytes: None,
+        }
+    }
+
+    /// Builds a direct, no-redirect HTTP transport with bounded response buffering.
+    pub fn bounded(url: Url, max_response_bytes: usize) -> Result<Self, TransportError> {
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(std::time::Duration::from_secs(1))
+            .timeout(std::time::Duration::from_secs(2))
+            .build()
+            .map_err(|error| TransportError::Unavailable(error.without_url().to_string()))?;
+        Ok(Self {
+            client,
+            url,
+            max_response_bytes: Some(max_response_bytes),
+        })
     }
 
     #[inline]
@@ -75,27 +97,43 @@ impl Service<RequestPacket> for HttpInvokeTransport {
                 .boxed();
             },
         };
-        self.client
-            .execute(request)
-            .map_err(|error| TransportError::Unavailable(error.to_string()))
-            .and_then(move |response| {
-                let status = response.status();
-                response
-                    .bytes()
-                    .map(move |body| map_body(request_id, status, body))
-            })
-            .boxed()
+        let client = self.client.clone();
+        let limit = self.max_response_bytes;
+        async move {
+            let mut response = client.execute(request).await.map_err(http_error)?;
+            let status = response.status();
+            let body = if let Some(limit) = limit {
+                let mut bytes = bytes::BytesMut::new();
+                while let Some(chunk) = response.chunk().await.map_err(http_error)? {
+                    if bytes.len().saturating_add(chunk.len()) > limit {
+                        return Err(TransportError::Custom(
+                            "Milon HTTP response exceeded configured limit".into(),
+                        ));
+                    }
+                    bytes.extend_from_slice(&chunk);
+                }
+                Ok(bytes.freeze())
+            } else {
+                response.bytes().await
+            };
+            map_body(request_id, status, body)
+        }
+        .boxed()
     }
 }
 
 pub type HttpTransport = HttpInvokeTransport;
+
+fn http_error(error: reqwest::Error) -> TransportError {
+    TransportError::Unavailable(error.without_url().to_string())
+}
 
 fn map_body(
     request_id: u64,
     status: reqwest::StatusCode,
     body: Result<Bytes, reqwest::Error>,
 ) -> Result<ResponsePacket, TransportError> {
-    let body = body.map_err(|error| TransportError::Unavailable(error.to_string()))?;
+    let body = body.map_err(http_error)?;
     if !status.is_success() {
         return Err(TransportError::HttpStatus {
             status: status.as_u16(),

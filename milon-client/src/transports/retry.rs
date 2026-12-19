@@ -71,7 +71,7 @@ fn is_retryable_box_error(error: &BoxError) -> bool {
         .is_some_and(is_retryable_transport_error)
 }
 
-fn is_retryable_transport_error(error: &TransportError) -> bool {
+pub(crate) fn is_retryable_transport_error(error: &TransportError) -> bool {
     match error {
         TransportError::Unavailable(_) | TransportError::Timeout => true,
         TransportError::HttpStatus { status, .. } => {
