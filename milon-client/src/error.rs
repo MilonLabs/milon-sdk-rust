@@ -18,6 +18,9 @@ pub enum AppProviderError {
     /// An error while packing or decoding an IDL value.
     #[error(transparent)]
     Idl(#[from] milon_idl_core::Error),
+    /// A credential ID was not a Base58-encoded 16-byte identifier.
+    #[error("expected a Base58-encoded 16-byte credential ID")]
+    InvalidCredentialId,
     /// The local system timestamp could not be read.
     #[error("local timestamp is unavailable: {0}")]
     LocalTimestamp(#[from] SystemTimeError),

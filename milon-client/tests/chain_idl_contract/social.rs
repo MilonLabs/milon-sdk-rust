@@ -1,5 +1,5 @@
 use milon_client::{
-    decode_instruction, decode_resource, dex, identity,
+    decode_instruction, decode_resource, dex, hongbao, identity,
     idl_core::{Method, Token, decode_view_output},
     primitives::{Address, Signer},
     social,
@@ -14,11 +14,11 @@ fn community_membership_instructions_match_chain_wire() {
 
     // Postcard uses the same address bytes for signers and inputs.
     let mut invite_wire = vec![10];
-    invite_wire.extend_from_slice(&15042_u16.to_le_bytes());
+    invite_wire.extend_from_slice(&42060_u16.to_le_bytes());
     for address in [admin, community_did, invited_member] {
         invite_wire.extend_from_slice(&address.to_bytes());
     }
-    let invite = social::AddCommunityMember {
+    let invite = social::JoinByInvitation {
         admin: Signer::new(admin),
         community_did,
         member: Signer::new(invited_member),
@@ -61,28 +61,26 @@ fn community_membership_instructions_match_chain_wire() {
 }
 
 #[test]
-fn community_dids_decode_from_social_and_identity_outputs() {
+fn application_dids_and_hongbao_eligibility_use_current_chain_types() {
     let address_bytes = [0x22; 20];
     let community_did: <social::CreateCommunity as Method>::Output =
-        Address::from_bytes(&address_bytes).unwrap();
-    let hongbao_id = Address::from_bytes(&[0x33; 20]).unwrap();
-    let query = social::HongbaoCommunity { hongbao_id }.pack().unwrap();
-    let output: <social::HongbaoCommunity as Method>::Output =
         postcard::from_bytes(&address_bytes).unwrap();
-    assert_eq!(output, community_did);
-    assert_eq!(
-        decode_view_output(&query, address_bytes).unwrap(),
-        Token::Address(community_did)
-    );
+    let query = hongbao::CanClaimHongbao {
+        hongbao_id: Address::from_bytes(&[0x33; 20]).unwrap(),
+        claimant: community_did,
+    }
+    .pack()
+    .unwrap();
+    assert_eq!(decode_view_output(query, [1]).unwrap(), Token::Bool(true));
 
-    // The chain appends Community after Personal and Organization.
+    let application_wire = [2, social::APP_ID];
     assert_eq!(
-        postcard::from_bytes::<identity::DidSubjectType>(&[2]).unwrap(),
-        identity::DidSubjectType::Community
+        postcard::from_bytes::<identity::DidSubjectType>(&application_wire).unwrap(),
+        identity::DidSubjectType::Application(social::APP_ID)
     );
     assert_eq!(
-        postcard::from_bytes::<dex::DidSubjectType>(&[2]).unwrap(),
-        dex::DidSubjectType::Community
+        postcard::from_bytes::<dex::DidSubjectType>(&application_wire).unwrap(),
+        dex::DidSubjectType::Application(social::APP_ID)
     );
 }
 
@@ -90,7 +88,7 @@ fn community_dids_decode_from_social_and_identity_outputs() {
 fn community_settings_decode_as_a_receipt_resource() {
     const COMMUNITY_SETTINGS_TAG: u64 = 14_953_250_702_271_763_066;
     let uri = r#"{"name":"Reading club"}"#;
-    let body = postcard::to_allocvec(&(1_u8, true, uri)).unwrap();
+    let body = postcard::to_allocvec(&(1_u8, None::<u8>, true, uri)).unwrap();
     let settings: social::CommunitySettings = postcard::from_bytes(&body).unwrap();
     assert_eq!(settings.join_mode, social::JoinMode::Approval);
     assert!(settings.mutations_enabled);
@@ -101,6 +99,12 @@ fn community_settings_decode_as_a_receipt_resource() {
         panic!("expected community settings fields");
     };
     assert_eq!(name, "CommunitySettings");
+    assert_eq!(fields[3].value, Token::String(uri.into()));
+    let archived_body = postcard::to_allocvec(&(1_u8, true, uri)).unwrap();
+    let archived = decode_resource(COMMUNITY_SETTINGS_TAG, archived_body).unwrap();
+    let Token::Struct { fields, .. } = archived.token else {
+        panic!("expected archived community settings fields");
+    };
     assert_eq!(fields[2].value, Token::String(uri.into()));
     let mut framed = body;
     framed.push(0xA5);

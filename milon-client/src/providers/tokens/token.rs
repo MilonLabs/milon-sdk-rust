@@ -1,11 +1,15 @@
 //! Token application provider extension.
 
-use crate::{ClientResult, idls::token, providers::MethodProvider};
+use crate::{AppProviderError, ClientResult, idls::token, providers::MethodProvider};
 use milon_crypto::Address;
-use milon_primitives::{Signer, TxHash};
+use milon_primitives::{FixedBytes, Signer, TxHash};
 use std::future::Future;
 
 /// Adds fungible-token operations to a provider.
+#[allow(
+    clippy::too_many_lines,
+    reason = "Keep the established token methods in one extension trait so callers need only one trait import"
+)]
 pub trait TokenProviderExt: MethodProvider {
     /// Creates a token with the supplied owner and metadata.
     fn create_token<'a>(
@@ -321,7 +325,7 @@ pub trait TokenProviderExt: MethodProvider {
         }
     }
 
-    /// Creates a token with compliance configuration.
+    /// Creates a token with compliance configuration using a Base58 credential ID.
     fn create_token_with_compliance<'a>(
         &'a self,
         token: Signer,
@@ -337,7 +341,7 @@ pub trait TokenProviderExt: MethodProvider {
                 token,
                 owner,
                 metadata,
-                credential_id,
+                credential_id: parse_credential_id(&credential_id)?,
             })
             .await
         }
@@ -358,7 +362,7 @@ pub trait TokenProviderExt: MethodProvider {
         }
     }
 
-    /// Adds compliance requirements to a token.
+    /// Adds Base58 credential IDs as compliance requirements.
     fn add_compliance_requirement<'a>(
         &'a self,
         token: Address,
@@ -370,13 +374,16 @@ pub trait TokenProviderExt: MethodProvider {
         async move {
             self.send_wallet_method(token::AddComplianceRequirement {
                 token,
-                credential_ids,
+                credential_ids: credential_ids
+                    .iter()
+                    .map(|credential| parse_credential_id(credential))
+                    .collect::<ClientResult<_>>()?,
             })
             .await
         }
     }
 
-    /// Removes compliance requirements from a token.
+    /// Removes Base58 credential IDs from the compliance requirements.
     fn remove_compliance_requirement<'a>(
         &'a self,
         token: Address,
@@ -388,7 +395,10 @@ pub trait TokenProviderExt: MethodProvider {
         async move {
             self.send_wallet_method(token::RemoveComplianceRequirement {
                 token,
-                credential_ids,
+                credential_ids: credential_ids
+                    .iter()
+                    .map(|credential| parse_credential_id(credential))
+                    .collect::<ClientResult<_>>()?,
             })
             .await
         }
@@ -533,3 +543,9 @@ pub trait TokenProviderExt: MethodProvider {
 }
 
 impl<T> TokenProviderExt for T where T: MethodProvider {}
+
+fn parse_credential_id(value: &str) -> ClientResult<[u8; 16]> {
+    FixedBytes::from_bs58(value)
+        .map(FixedBytes::into_array)
+        .map_err(|_| AppProviderError::InvalidCredentialId)
+}

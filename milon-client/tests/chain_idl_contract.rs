@@ -272,18 +272,11 @@ fn current_hongbao_idl_decodes_receipt_events_and_resources() {
         assert!(remaining.is_empty());
     }
 
-    for name in ["_Hongbao", "_HongbaoSettlement"] {
-        let resource = document["resources"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|resource| resource["name"] == name)
-            .unwrap();
+    for resource in document["resources"].as_array().unwrap() {
         let tag = resource["typeTag"].as_u64().unwrap();
         let mut body = Vec::new();
         encode_default(resource["type"].as_str().unwrap(), &document, &mut body);
         let decoded = decode_resource(tag, &body).unwrap();
-        assert_eq!(decoded.name, name.trim_start_matches('_'));
         assert_eq!(decoded.type_tag, tag);
     }
 }

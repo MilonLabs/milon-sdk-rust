@@ -50,7 +50,7 @@ async fn instruction_payer_takes_precedence_over_default_payer() {
     assert_eq!(*default_owner, payer);
     assert_eq!(default_auth.auth_bit, AccountSignature::auth_payer());
 
-    let invitation = social::AddCommunityMember {
+    let invitation = social::JoinByInvitation {
         admin: Signer::new(sender_address),
         community_did: payer,
         member: Signer::new(payer),

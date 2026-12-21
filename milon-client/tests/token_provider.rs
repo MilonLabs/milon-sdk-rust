@@ -142,13 +142,14 @@ fn metadata() -> token::Metadata {
         decimals: 9,
         icon: "https://milon.com/icon.png".to_owned(),
         uri: "https://milon.com/token.json".to_owned(),
+        max_supply: None,
     }
 }
 
 fn compliance_config() -> token::Compliance {
     token::Compliance {
         mode: token::ComplianceMode::All,
-        requirements: vec!["kyc".to_owned()],
+        requirements: vec![[1; 16]],
     }
 }
 
@@ -315,7 +316,12 @@ async fn token_compliance_and_faucet_writes_submit_generated_instructions() {
     let token_address = address([5; 32]);
 
     provider
-        .create_token_with_compliance(token_signer, owner, metadata(), "kyc".to_owned())
+        .create_token_with_compliance(
+            token_signer,
+            owner,
+            metadata(),
+            milon_primitives::FixedBytes::new([1; 16]).to_bs58(),
+        )
         .await
         .expect("create token with compliance");
     provider
@@ -323,11 +329,15 @@ async fn token_compliance_and_faucet_writes_submit_generated_instructions() {
         .await
         .expect("set compliance mode");
     provider
-        .add_compliance_requirement(token_address, vec!["kyc".to_owned()])
+        .add_compliance_requirement(token_address, vec![
+            milon_primitives::FixedBytes::new([1; 16]).to_bs58(),
+        ])
         .await
         .expect("add compliance requirement");
     provider
-        .remove_compliance_requirement(token_address, vec!["kyc".to_owned()])
+        .remove_compliance_requirement(token_address, vec![
+            milon_primitives::FixedBytes::new([1; 16]).to_bs58(),
+        ])
         .await
         .expect("remove compliance requirement");
     provider
@@ -468,33 +478,4 @@ async fn token_view_methods_decode_typed_outputs() {
 //     }
 //     .pack()
 //     .expect("pack mil transfer from")]);
-// }
-
-// #[tokio::test]
-// async fn wallet_provider_mil_transfer_uses_bound_wallet() {
-//     let transport = TokenTransport::default();
-//     let submitted = Arc::clone(&transport.submitted);
-//     let client = RpcClient::builder().transport(transport, false);
-//     let (wallet, _) = wallet();
-//     let provider = ProviderBuilder::new().wallet(wallet).connect_client(client);
-//     let receiver = address([2; 32]);
-//     // let wallet_account = wallet.default_account();
-//     // let signed_provider = WalletProvider::from_provider(provider, wallet);
-//
-//     provider
-//         .mil_transfer(receiver, 7)
-//         .await
-//         .expect("mil transfer");
-//
-//     let submitted = submitted.lock().expect("submitted transaction lock");
-//     assert_eq!(submitted.len(), 1);
-//     assert_eq!(submitted[0].payer, Some(wallet_account));
-//     assert_eq!(submitted[0].instructions(), &[token::Transfer {
-//         from: ChainSigner::new(wallet_account),
-//         token: NATIVE_TOKEN,
-//         to: receiver,
-//         amount: 7,
-//     }
-//     .pack()
-//     .expect("pack mil transfer")]);
 // }

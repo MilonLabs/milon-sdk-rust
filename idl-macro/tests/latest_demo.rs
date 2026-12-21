@@ -1,7 +1,7 @@
 //! Verifies the SDK macro accepts the checked-in demo IDL schema.
 
 use milon_idl_core::{
-    Address, B256, Method, NamedToken, SigningMode, Token, decode_resource, decode_view_output,
+    Address, Method, NamedToken, SigningMode, Token, decode_resource, decode_view_output,
 };
 use milon_idl_macro::idl;
 
@@ -86,17 +86,16 @@ fn latest_demo_idl_generates_named_resource_enum() {
 
 #[test]
 fn resource_enum_uses_payload_type_from_types() {
-    let issuers = vec![identity::AcceptedVcIssuer {
-        issuer: Address::from_bytes(&[3; 20]).unwrap(),
-        credential_hash: B256::new([4; 32]),
-    }];
-    let raw = postcard::to_allocvec(&issuers).unwrap();
-
-    let resource = identity::resources::Resource::decode(13749091394093327390, &raw).unwrap();
-
+    let schemas = identity::CredentialSchemas {
+        schemas: vec!["KycLevel2".to_owned()],
+    };
+    let wire = postcard::to_allocvec(&schemas).unwrap();
+    let resource =
+        identity::resources::Resource::decode(identity::CredentialSchemas::TYPE_TAG, &wire)
+            .unwrap();
     assert_eq!(
         resource,
-        identity::resources::Resource::AcceptedVcIssuers(issuers)
+        identity::resources::Resource::CredentialSchemas(schemas)
     );
 }
 
@@ -112,39 +111,15 @@ fn latest_demo_idl_decodes_builtin_address_resource_type_by_tag() {
 
 #[test]
 fn identity_idl_decodes_compound_builtin_resource_types_by_tag() {
-    let issuer = identity::AcceptedVcIssuer {
-        issuer: Address::from_bytes(&[3; 20]).unwrap(),
-        credential_hash: B256::new([4; 32]),
-    };
-    let issuer_raw = postcard::to_allocvec(&vec![issuer]).unwrap();
-    let issuer_decoded = decode_resource(13749091394093327390, issuer_raw).unwrap();
-
-    assert_eq!(issuer_decoded.name, "AcceptedVcIssuers");
-    assert_eq!(
-        issuer_decoded.token,
-        Token::Vec(vec![Token::Struct {
-            name: "AcceptedVcIssuer",
-            fields: vec![
-                NamedToken {
-                    name: "issuer",
-                    value: Token::Address(Address::from_bytes(&[3; 20]).unwrap()),
-                },
-                NamedToken {
-                    name: "credential_hash",
-                    value: Token::FixedBytes(vec![4; 32]),
-                },
-            ],
-        }])
-    );
-
-    let schemas_raw = postcard::to_allocvec(&vec!["KycLevel2".to_owned()]).unwrap();
-    let schemas_decoded = decode_resource(2316261776970198819, schemas_raw).unwrap();
-
-    assert_eq!(schemas_decoded.name, "DisclosedVcSchemas");
-    assert_eq!(
-        schemas_decoded.token,
-        Token::Vec(vec![Token::String("KycLevel2".to_owned())])
-    );
+    let raw = postcard::to_allocvec(&vec![[4u8; 16]]).unwrap();
+    let decoded = decode_resource(identity::DisclosedCredentials::TYPE_TAG, raw).unwrap();
+    assert_eq!(decoded.token, Token::Struct {
+        name: "DisclosedCredentials",
+        fields: vec![NamedToken {
+            name: "ids",
+            value: Token::Vec(vec![Token::Array(vec![Token::U8(4); 16])]),
+        }],
+    });
 }
 
 #[test]

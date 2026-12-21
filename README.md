@@ -43,7 +43,7 @@ Networked applications require a Milon HTTP RPC endpoint. A typical local
 endpoint is:
 
 ```text
-http://127.0.0.1:6280/milon/v1
+http://127.0.0.1:6280/v1/rpc
 ```
 
 See [`Rust-SDK-Guide.md`](Rust-SDK-Guide.md) for provider construction,

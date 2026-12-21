@@ -38,7 +38,7 @@ milon_client = { package = "milon-client", path = "milon-client" }
 client_common = { package = "client-common", git = "https://github.com/Alonoril/app-infra.git", branch = "main" }
 
 # milon chain
-milon_crypto = { git = "https://github.com/MilonLabs/milon-crates.git", branch = "main" }
+milon_crypto = { git = "https://github.com/MilonLabs/milon-crates.git", rev = "52fe2fcb7eba79ac2061dfd236af41cc173b4c03" }
 
 
 inventory = "0.3"

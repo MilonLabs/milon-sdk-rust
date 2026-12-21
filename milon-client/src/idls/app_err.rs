@@ -118,7 +118,7 @@ mod tests {
 
         let commission_error = get_app_err(3084).expect("commission error should be known");
         assert_eq!(commission_error.app_id, 12);
-        assert_eq!(commission_error.name, "InvalidAsset");
+        assert_eq!(commission_error.name, "InvalidSource");
     }
 
     #[test]

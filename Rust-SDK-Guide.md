@@ -53,7 +53,7 @@ pub fn build_provider(rpc_url: &str) -> Result<AppProvider, Box<dyn Error>> {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let provider = build_provider("http://47.84.39.153:6280/milon/v1")?;
+    let provider = build_provider("http://127.0.0.1:6280/v1/rpc")?;
     let _chain_id = provider.chain_id().await?;
     println!("provider is ready");
     Ok(())
@@ -111,7 +111,7 @@ For block consumers, `milon_client::evidence::CommittedBlock` retains all header
 
 ### 1.4 Using gRPC
 
-gRPC and HTTP use the same `RpcClient` and `Provider` APIs. Their transport setup differs. gRPC uses unary postcard-over-gRPC calls, typically on port `50051`. HTTP sends requests through `HttpInvokeTransport`, typically to the `/milon/v1` endpoint.
+gRPC and HTTP use the same `RpcClient` and `Provider` APIs. Their transport setup differs. gRPC uses unary postcard-over-gRPC calls, typically on port `50051`. HTTP sends requests through `HttpInvokeTransport`, typically to the `/v1/rpc` endpoint.
 
 To use gRPC, replace these two entries in the dependency list above to enable the `grpc` feature.
 
@@ -213,6 +213,13 @@ With `milon_provider::Provider` in scope, use these methods over HTTP or gRPC:
 | `provider.node_capability().await?` (30) | Upgrade capabilities and diagnostics for the queried node. |
 | `provider.get_epoch_info(None).await?` (35) | Current committed epoch and its validator set. Pass `Some(epoch)` to query a specific epoch. |
 | `provider.validator_locations().await?` (300) | Known validator locations. The node may return an empty list, and individual locations may have missing GeoIP fields. |
+
+### Adapting to Milon `5fdb258b`
+
+- Regenerate calls against the current IDLs. Hongbao creation uses `CreateHongbao` with a prize, allocation, eligibility, and claim window. Social invitations use `JoinByInvitation` and require both signers.
+- Identity credential IDs are 16-byte values in generated instructions. The existing Token provider convenience methods accept their Base58 encoding. Resolve an ID with the Identity `CredentialId` view.
+- Native PDA derivation uses the updated address layout for both seed sizes. Recalculate addresses for the new genesis and use the chain's returned addresses for historical records.
+- The default IDL index follows the default node build. The standalone Demo binding is available for development nodes built with Demo enabled.
 
 ## 2. LocalWallet and Signing
 
