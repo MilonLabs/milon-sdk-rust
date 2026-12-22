@@ -66,7 +66,7 @@ pub fn decode_transaction_history<Decoder>(
 where
     Decoder: ResponseDecoder,
 {
-    let (history, remaining) = decode_transaction_history_prefix(bytes, decoder)?;
+    let (history, remaining) = decode_history_prefix(bytes, decoder, true)?;
     ensure_empty(remaining).map_err(|remaining| DecodeError::TrailingBytes { remaining })?;
     Ok(history)
 }
@@ -81,9 +81,20 @@ pub fn decode_transaction_history_prefix<'a, Decoder>(
 where
     Decoder: ResponseDecoder,
 {
+    decode_history_prefix(bytes, decoder, false)
+}
+
+fn decode_history_prefix<'a, Decoder>(
+    bytes: &'a [u8],
+    decoder: &Decoder,
+    complete_record: bool,
+) -> Result<(TxHistory<Decoder::Resource, Decoder::Event>, &'a [u8]), DecodeError<Decoder::Error>>
+where
+    Decoder: ResponseDecoder,
+{
     let mut remaining = bytes;
     let history = if remaining.starts_with(FRAMED_DYNAMIC_WIRE_MAGIC) {
-        decode_framed_transaction_history_prefix(&mut remaining, decoder)?
+        decode_framed_transaction_history_prefix(&mut remaining, decoder, complete_record)?
     } else {
         // TxHistory and TxHistoryRef both serialize the type byte, including
         // when embedded in a batch. Consume it before reading the stamp.

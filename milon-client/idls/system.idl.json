@@ -453,6 +453,51 @@
     {
       "fields": [
         {
+          "name": "hash",
+          "type": "B144"
+        },
+        {
+          "name": "path",
+          "type": "bytes"
+        }
+      ],
+      "kind": "struct",
+      "name": "TtlTarget",
+      "typeTag": 8252472100767981296
+    },
+    {
+      "fields": [
+        {
+          "name": "root",
+          "type": "TtlTarget"
+        },
+        {
+          "name": "created_day",
+          "type": "u64"
+        },
+        {
+          "name": "expires_at_ms",
+          "type": "u64"
+        }
+      ],
+      "kind": "struct",
+      "name": "TtlGroup",
+      "typeTag": 6900459856413288116
+    },
+    {
+      "fields": [
+        {
+          "name": "group_id",
+          "type": "option<B256>"
+        }
+      ],
+      "kind": "struct",
+      "name": "TtlField",
+      "typeTag": 8594508386562218815
+    },
+    {
+      "fields": [
+        {
           "name": "written",
           "type": "bool"
         },
@@ -824,6 +869,11 @@
     },
     {
       "kind": "builtin",
+      "name": "B144",
+      "typeTag": 10728328186298815576
+    },
+    {
+      "kind": "builtin",
       "name": "B256",
       "typeTag": 12016729314829497160
     },
@@ -898,6 +948,31 @@
       "name": "_GcExpiryPage",
       "type": "vec<GcEntry>",
       "typeTag": 9491146396392295924
+    },
+    {
+      "name": "_TtlGroup",
+      "type": "TtlGroup",
+      "typeTag": 6900459856413288116
+    },
+    {
+      "name": "_TtlSequence",
+      "type": "u64",
+      "typeTag": 5563585020063213298
+    },
+    {
+      "name": "_TtlMemberCount",
+      "type": "u64",
+      "typeTag": 5563585020063213298
+    },
+    {
+      "name": "_TtlGroupMember",
+      "type": "TtlTarget",
+      "typeTag": 8252472100767981296
+    },
+    {
+      "name": "_TtlField",
+      "type": "TtlField",
+      "typeTag": 8594508386562218815
     },
     {
       "name": "_BlockSeed",
@@ -1015,6 +1090,11 @@
       "name": "MAX_KEY_BYTES",
       "type": "usize",
       "value": 64
+    },
+    {
+      "name": "MAX_PAGED_WEIGHT",
+      "type": "usize",
+      "value": "MAX_ENTRIES / 4"
     },
     {
       "name": "BLOCK_SEED_RES_HINT",

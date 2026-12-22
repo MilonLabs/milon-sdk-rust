@@ -386,15 +386,7 @@
           "type": "u64"
         },
         {
-          "name": "remaining_amount",
-          "type": "u64"
-        },
-        {
           "name": "claim_count",
-          "type": "u64"
-        },
-        {
-          "name": "claimed_count",
           "type": "u64"
         },
         {
@@ -412,23 +404,26 @@
         {
           "name": "eligibility",
           "type": "HongbaoEligibility"
-        },
-        {
-          "name": "claimed_recipients",
-          "type": "u32"
-        },
-        {
-          "name": "inline_claimants",
-          "type": "vec<Address>"
-        },
-        {
-          "name": "occupied_buckets",
-          "type": "u64"
         }
       ],
       "kind": "struct",
       "name": "HongbaoState",
       "typeTag": 2670100776839009147
+    },
+    {
+      "fields": [
+        {
+          "name": "remaining_amount",
+          "type": "u64"
+        },
+        {
+          "name": "claimed_count",
+          "type": "u64"
+        }
+      ],
+      "kind": "struct",
+      "name": "HongbaoProgress",
+      "typeTag": 7218324602658515401
     },
     {
       "fields": [
@@ -448,6 +443,17 @@
       "kind": "struct",
       "name": "HongbaoRecord",
       "typeTag": 13197718875248833411
+    },
+    {
+      "fields": [
+        {
+          "name": "address",
+          "type": "option<Address>"
+        }
+      ],
+      "kind": "struct",
+      "name": "HongbaoClaimant",
+      "typeTag": 17123472686359041403
     },
     {
       "kind": "builtin",
@@ -471,11 +477,6 @@
     },
     {
       "kind": "builtin",
-      "name": "u32",
-      "typeTag": 5560783464435099345
-    },
-    {
-      "kind": "builtin",
       "name": "u64",
       "typeTag": 5563585020063213298
     },
@@ -487,6 +488,11 @@
   ],
   "resources": [
     {
+      "name": "_HongbaoProgress",
+      "type": "HongbaoProgress",
+      "typeTag": 7218324602658515401
+    },
+    {
       "name": "_HongbaoMessage",
       "type": "String",
       "typeTag": 8566531010829758022
@@ -497,9 +503,14 @@
       "typeTag": 13197718875248833411
     },
     {
-      "name": "_HongbaoClaimBucket",
-      "type": "vec<Address>",
-      "typeTag": 8261994205512638195
+      "name": "_HongbaoClaimed",
+      "type": "bool",
+      "typeTag": 14785269867199075517
+    },
+    {
+      "name": "_HongbaoClaimantAt",
+      "type": "HongbaoClaimant",
+      "typeTag": 17123472686359041403
     }
   ],
   "constants": [

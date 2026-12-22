@@ -28,14 +28,22 @@ pub(super) fn validate_resources(
 
         let type_path = format!("{resource_path}.type");
         validate_type(&resource.ty, &type_path, type_names)?;
+        let wire_type = resource.wire_type();
+        if wire_type != resource.ty {
+            validate_type(
+                &wire_type,
+                &format!("{resource_path}.ttl.fields"),
+                type_names,
+            )?;
+        }
         if let Some((first_type, first_path)) = type_tags.insert(
             resource.type_tag,
-            (resource.ty.as_str(), resource_path.clone()),
-        ) && first_type != resource.ty
+            (wire_type.clone(), resource_path.clone()),
+        ) && first_type != wire_type
         {
             return Err(format!(
-                "resource type tag `{}` at {resource_path}.typeTag maps to `{}`, but first mapped to `{first_type}` at {first_path}.typeTag",
-                resource.type_tag, resource.ty
+                "resource type tag `{}` at {resource_path}.typeTag maps to `{wire_type}`, but first mapped to `{first_type}` at {first_path}.typeTag",
+                resource.type_tag
             ));
         }
     }

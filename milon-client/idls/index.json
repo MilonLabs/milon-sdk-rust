@@ -301,6 +301,11 @@
       "code": 79,
       "message": "deferred addition exceeds resource capacity",
       "name": "DeferredAddOverflow"
+    },
+    {
+      "code": 80,
+      "message": "resource TTL rejected",
+      "name": "TtlRejected"
     }
   ]
 }

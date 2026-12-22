@@ -184,13 +184,13 @@ fn generate_registrations(
 
 fn generate_variant(resource: &IdlResource) -> syn::Result<TokenStream> {
     let variant = resource_ident(resource);
-    let payload = rust_type_from_parent(&resource.ty)?;
+    let payload = rust_type_from_parent(&resource.wire_type())?;
     Ok(quote!(#variant(#payload)))
 }
 
 fn generate_decode_arm(resource: &IdlResource, prefix: bool) -> syn::Result<TokenStream> {
     let variant = resource_ident(resource);
-    let payload = rust_type_from_parent(&resource.ty)?;
+    let payload = rust_type_from_parent(&resource.wire_type())?;
     let type_tag = resource.type_tag;
     if prefix {
         return Ok(quote! {
@@ -212,7 +212,7 @@ fn generate_decoded_arm(resource: &IdlResource) -> syn::Result<TokenStream> {
     let variant = resource_ident(resource);
     let name = resource_name(resource);
     let type_tag = resource.type_tag;
-    let token = token_from_parent_source(&resource.ty, quote!(value))?;
+    let token = token_from_parent_source(&resource.wire_type(), quote!(value))?;
     Ok(quote! {
         Self::#variant(value) => ::milon_idl_core::DecodedResource {
             name: #name,

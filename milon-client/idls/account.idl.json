@@ -570,6 +570,10 @@
     },
     {
       "name": "_VoteSlot",
+      "ttl": {
+        "gc": true,
+        "source": "value.expires_at_ms"
+      },
       "type": "VoteMeta",
       "typeTag": 17310772253093986646
     }
@@ -747,8 +751,8 @@
     },
     {
       "code": 286,
-      "message": "Vote GC registration rejected",
-      "name": "VoteGcRejected"
+      "message": "Vote expiry rejected",
+      "name": "VoteExpiryRejected"
     },
     {
       "code": 287,

@@ -1568,6 +1568,21 @@
     {
       "fields": [
         {
+          "name": "exists",
+          "type": "bool"
+        },
+        {
+          "name": "mint_limit",
+          "type": "option<u64>"
+        }
+      ],
+      "kind": "struct",
+      "name": "SlotLedger",
+      "typeTag": 7830625772642704595
+    },
+    {
+      "fields": [
+        {
           "name": "frozen",
           "type": "bool"
         },
@@ -1678,7 +1693,16 @@
       "typeTag": 16053204672031418177
     },
     {
+      "name": "_SlotLedger",
+      "type": "SlotLedger",
+      "typeTag": 7830625772642704595
+    },
+    {
       "name": "_SlotDefinition",
+      "ttl": {
+        "gc": true,
+        "source": "value.expiry()"
+      },
       "type": "SlotDefinition",
       "typeTag": 2227442088823153300
     },
@@ -1709,8 +1733,15 @@
     },
     {
       "name": "_Approval",
+      "ttl": {
+        "fields": [
+          "option<Approval>",
+          "option<B256>"
+        ],
+        "source": "value.expires_at_ms"
+      },
       "type": "Approval",
-      "typeTag": 11454112555964424518
+      "typeTag": 9700505167661767022
     }
   ],
   "constants": [
@@ -2227,14 +2258,9 @@
       "name": "InvalidApprovalExpiry"
     },
     {
-      "code": 1306,
-      "message": "approval GC registration rejected",
-      "name": "ApprovalGcRejected"
-    },
-    {
       "code": 1307,
-      "message": "expiring position index or GC registration failed",
-      "name": "PositionGcRejected"
+      "message": "expiring position update rejected",
+      "name": "PositionUpdateRejected"
     }
   ]
 }

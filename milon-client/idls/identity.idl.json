@@ -1035,21 +1035,28 @@
     {
       "fields": [
         {
+          "name": "state",
+          "type": "VcPublication"
+        }
+      ],
+      "kind": "struct",
+      "name": "VcContent",
+      "typeTag": 17230406317665260498
+    },
+    {
+      "fields": [
+        {
           "name": "last_serial",
           "type": "u64"
         },
         {
           "name": "frozen",
           "type": "bool"
-        },
-        {
-          "name": "state",
-          "type": "VcPublication"
         }
       ],
       "kind": "struct",
-      "name": "VcRecord",
-      "typeTag": 829939477874995676
+      "name": "VcHistory",
+      "typeTag": 8607243395826069199
     },
     {
       "fields": [
@@ -1407,9 +1414,18 @@
   ],
   "resources": [
     {
+      "name": "_VcHistory",
+      "type": "VcHistory",
+      "typeTag": 8607243395826069199
+    },
+    {
       "name": "_VcAttestation",
-      "type": "VcRecord",
-      "typeTag": 829939477874995676
+      "ttl": {
+        "gc": true,
+        "source": "value.expiry()"
+      },
+      "type": "VcContent",
+      "typeTag": 17230406317665260498
     },
     {
       "name": "_DisclosedCredentials",
@@ -1707,8 +1723,8 @@
     },
     {
       "code": 1082,
-      "message": "Invalid VC expiry bucket",
-      "name": "InvalidVcExpiryBucket"
+      "message": "VC expiry rejected",
+      "name": "VcExpiryRejected"
     },
     {
       "code": 1083,

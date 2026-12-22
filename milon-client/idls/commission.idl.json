@@ -556,6 +556,17 @@
     {
       "fields": [
         {
+          "name": "expires_at_ms",
+          "type": "u64"
+        }
+      ],
+      "kind": "struct",
+      "name": "CollectionRewardWindow",
+      "typeTag": 2679137312440839164
+    },
+    {
+      "fields": [
+        {
           "name": "order_key",
           "type": "B96"
         },
@@ -853,9 +864,28 @@
       "typeTag": 5563585020063213298
     },
     {
+      "name": "_CollectionRewardWindow",
+      "ttl": {
+        "fields": [
+          "option<CollectionRewardWindow>",
+          "option<B256>"
+        ],
+        "source": "value.expires_at_ms"
+      },
+      "type": "CollectionRewardWindow",
+      "typeTag": 10801397050100734805
+    },
+    {
       "name": "_CollectionSftReceived",
-      "type": "u64",
-      "typeTag": 5563585020063213298
+      "ttl": {
+        "fields": [
+          "option<bool>",
+          "option<B256>"
+        ],
+        "source": "_CollectionRewardWindow.expires_at_ms"
+      },
+      "type": "bool",
+      "typeTag": 2195621350115453600
     },
     {
       "name": "_Order",
@@ -1443,11 +1473,6 @@
       "code": 3109,
       "message": "invalid SFT campaign expiry",
       "name": "InvalidRewardExpiry"
-    },
-    {
-      "code": 3110,
-      "message": "SFT reward GC registration rejected",
-      "name": "RewardGcRejected"
     }
   ]
 }

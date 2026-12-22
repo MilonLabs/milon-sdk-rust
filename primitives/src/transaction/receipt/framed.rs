@@ -46,6 +46,7 @@ where
 pub(super) fn decode_framed_transaction_history_prefix<Decoder>(
     remaining: &mut &[u8],
     decoder: &Decoder,
+    complete_record: bool,
 ) -> Result<TxHistory<Decoder::Resource, Decoder::Event>, DecodeError<Decoder::Error>>
 where
     Decoder: ResponseDecoder,
@@ -61,7 +62,17 @@ where
     let payer = take(remaining)?;
     let signatures = decode_history_signatures(remaining)?;
     let instructions = take(remaining)?;
-    let receipt = decode_framed_persistent_receipt(remaining, decoder)?;
+    // Streaming records have an outer length. Their inner version byte is shared with
+    // the older layout, so only try the extended receipt at a known record boundary.
+    let stream_receipt = if complete_record {
+        super::stream::decode_receipt(remaining, decoder)?
+    } else {
+        None
+    };
+    let receipt = match stream_receipt {
+        Some(receipt) => receipt,
+        None => decode_framed_persistent_receipt(remaining, decoder)?,
+    };
     Ok(TxHistory {
         stamp,
         payer,

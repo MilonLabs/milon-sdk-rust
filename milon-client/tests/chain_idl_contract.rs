@@ -5,8 +5,12 @@ use std::{fs, path::Path};
 
 #[path = "chain_idl_contract/app_upgrade.rs"]
 mod app_upgrade;
+#[path = "chain_idl_contract/genesis.rs"]
+mod genesis;
 #[path = "chain_idl_contract/social.rs"]
 mod social;
+#[path = "chain_idl_contract/ttl.rs"]
+mod ttl;
 
 #[test]
 fn current_chain_idls_decode_all_instructions_and_errors() {

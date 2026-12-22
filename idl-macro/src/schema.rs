@@ -1,6 +1,7 @@
 //! IDL JSON schema used by the compile-time macro validator.
 
 use serde::Deserialize;
+use std::borrow::Cow;
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct IdlDocument {
@@ -83,6 +84,24 @@ pub(crate) struct IdlResource {
     pub(crate) ty: String,
     #[serde(rename = "typeTag")]
     pub(crate) type_tag: u64,
+    ttl: Option<IdlResourceTtl>,
+}
+
+#[derive(Debug, Deserialize)]
+struct IdlResourceTtl {
+    #[serde(default)]
+    fields: Vec<String>,
+}
+
+impl IdlResource {
+    pub(crate) fn wire_type(&self) -> Cow<'_, str> {
+        match self.ttl.as_ref().map(|ttl| ttl.fields.as_slice()) {
+            Some(fields) if !fields.is_empty() => {
+                Cow::Owned(format!("tuple<{}>", fields.join(",")))
+            },
+            _ => Cow::Borrowed(&self.ty),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]

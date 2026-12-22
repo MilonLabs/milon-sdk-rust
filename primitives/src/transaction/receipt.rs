@@ -198,6 +198,7 @@ mod decode;
 mod display_tests;
 mod framed;
 mod simulation;
+mod stream;
 #[cfg(test)]
 mod tests;
 
